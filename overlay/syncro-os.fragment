@@ -3,3 +3,6 @@
 # syncro-os defconfig overlay.
 # Merged over the base MYD-YF135 defconfig at build time.
 # Add BR2_PACKAGE_* and other options here.
+
+BR2_TARGET_GENERIC_HOSTNAME="syncro-os"
+BR2_TARGET_GENERIC_ISSUE="Syncro OS"
