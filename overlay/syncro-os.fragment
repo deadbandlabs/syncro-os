@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# syncro-os defconfig overlay.
+# Merged over the base MYD-YF135 defconfig at build time.
+# Add BR2_PACKAGE_* and other options here.

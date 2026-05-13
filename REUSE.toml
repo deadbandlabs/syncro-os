@@ -1,0 +1,29 @@
+version = 1
+
+[[annotations]]
+path = [
+  ".envrc",
+  ".gitignore",
+  ".pre-commit-config.yaml",
+  ".githooks/pre-commit",
+  ".githooks/commit-msg",
+  ".githooks/pre-push",
+  ".gitmodules",
+  "flake.lock",
+  "flake.nix",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Deadband Inc."
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = [
+  "overlay/syncro-os.fragment",
+  "overlay/external.desc",
+  "overlay/external.mk",
+  "overlay/Config.in",
+  "overlay/package/Config.in",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Deadband Inc."
+SPDX-License-Identifier = "GPL-2.0-or-later"

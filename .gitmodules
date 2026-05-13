@@ -1,0 +1,3 @@
+[submodule "modules/dbl-buildroot"]
+	path = modules/dbl-buildroot
+	url = git@github.com:deadbandlabs/dbl-buildroot.git
