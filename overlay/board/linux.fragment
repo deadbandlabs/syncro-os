@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# syncro-os kernel kconfig fragment (release+debug).
+# Enabled in overlay/syncro-os.fragment via BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES.
+# Merged with modules/dbl-buildroot/board/myd-yf135/linux.config by
+# buildroot's merge_config.sh; debug builds also stack linux-debug.fragment
+#
+# Workflow for adding/changing options:
+#   Modify options, save as default .config
+#   `make linux-menuconfig`
+#
+#    Prints the deltas in fragment syntax
+#    `LB=$(ls -d output/release/build/linux-*); $LB/scripts/diffconfig $LB/.config.old $LB/.config`
+#
+#   Copy relevant lines into this file (curate; drop unrelated churn)
+#   `make && make linux-reconfigure && make`
+#
+# (Or just add the CONFIG_* line directly!)
+
+CONFIG_JOYSTICK_IFORCE=m
+CONFIG_JOYSTICK_IFORCE_USB=m
+CONFIG_HID_UNIVERSAL_PIDFF=m
