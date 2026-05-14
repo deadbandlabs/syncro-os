@@ -1,3 +1,6 @@
 [submodule "modules/dbl-buildroot"]
 	path = modules/dbl-buildroot
 	url = git@github.com:deadbandlabs/dbl-buildroot.git
+[submodule "modules/ffbtools"]
+	path = modules/ffbtools
+	url = https://github.com/berarma/ffbtools.git
