@@ -15,11 +15,26 @@ name: Build
   workflow_dispatch:
 
 "jobs":
-  build:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/downstream.yml@main
+  check:
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@3d9599ff13e9f3c6843bb1c745c3dbc981a7d96d
+
+  release:
+    needs: check
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@3d9599ff13e9f3c6843bb1c745c3dbc981a7d96d
     with:
+      build-mode: nix-build
       project-name: syncro-os
-      dl-cache-key: br-dl-v1
-      ccache-key: br-cc-v1
-      host-cache-key: br-host-v1
-    secrets: inherit
+      artifact-name: syncro-os-images
+    secrets:
+      cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
+  debug:
+    needs: check
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@3d9599ff13e9f3c6843bb1c745c3dbc981a7d96d
+    with:
+      build-mode: shell
+      build-command: make debug
+      project-name: syncro-os
+      artifact-name: syncro-os-debug-images
+    secrets:
+      cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
