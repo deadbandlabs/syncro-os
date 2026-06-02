@@ -16,21 +16,22 @@ name: Build
 
 "jobs":
   check:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@d9d20b902d2a55c63af87ed753594fea1dc26846
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@f768ebe9863f6397dd3007d78bc3d2009867a88b
 
   release:
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@d9d20b902d2a55c63af87ed753594fea1dc26846
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@f768ebe9863f6397dd3007d78bc3d2009867a88b
     with:
       build-mode: nix-build
       project-name: syncro-os
       artifact-name: syncro-os-images
     secrets:
       cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
 
   debug:
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@d9d20b902d2a55c63af87ed753594fea1dc26846
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@f768ebe9863f6397dd3007d78bc3d2009867a88b
     with:
       build-mode: shell
       build-command: make debug
@@ -38,3 +39,4 @@ name: Build
       artifact-name: syncro-os-debug-images
     secrets:
       cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
