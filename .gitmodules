@@ -4,3 +4,6 @@
 [submodule "modules/ffbtools"]
 	path = modules/ffbtools
 	url = https://github.com/berarma/ffbtools.git
+[submodule "modules/hshifter-simple"]
+	path = modules/hshifter-simple
+	url = https://git.dbl.sh/austin/hshifter-simple.git
