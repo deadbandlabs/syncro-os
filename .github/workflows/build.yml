@@ -16,7 +16,7 @@ name: Build
 
 "jobs":
   build:
-    uses: https://github.com/deadbandlabs/dbl-buildroot/.github/workflows/downstream.yml@d804072f1a6fef729c0030e363ead9cd6ef462ad
+    uses: https://github.com/deadbandlabs/dbl-buildroot/.github/workflows/downstream.yml@766a8e3e6b4e9d4fde2e0690e57a20379e06b8ad
     with:
       project-name: syncro-os
       dl-cache-key: br-dl-${{ hashFiles('modules/dbl-buildroot/buildroot.lock') }}
