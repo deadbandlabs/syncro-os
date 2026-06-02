@@ -7,16 +7,16 @@ name: Build
   push:
     branches:
       - main
-      - 'release/*'
+      - "release/*"
   pull_request:
     branches:
       - main
-      - 'release/*'
+      - "release/*"
   workflow_dispatch:
 
 "jobs":
   build:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/downstream.yml@d804072f1a6fef729c0030e363ead9cd6ef462ad
+    uses: https://github.com/deadbandlabs/dbl-buildroot/.github/workflows/downstream.yml@d804072f1a6fef729c0030e363ead9cd6ef462ad
     with:
       project-name: syncro-os
       dl-cache-key: br-dl-${{ hashFiles('modules/dbl-buildroot/buildroot.lock') }}
