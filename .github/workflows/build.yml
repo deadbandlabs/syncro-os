@@ -19,7 +19,7 @@ name: Build
     uses: deadbandlabs/dbl-buildroot/.github/workflows/downstream.yml@main
     with:
       project-name: syncro-os
-      dl-cache-key: br-dl-${{ hashFiles('modules/dbl-buildroot/buildroot.lock') }}
-      ccache-key: br-cc-${{ hashFiles('overlay/syncro-os.fragment') }}
-      host-cache-key: br-host-${{ hashFiles('modules/dbl-buildroot/buildroot.lock', 'overlay/syncro-os.fragment') }}
+      dl-cache-key: br-dl-v1
+      ccache-key: br-cc-v1
+      host-cache-key: br-host-v1
     secrets: inherit
