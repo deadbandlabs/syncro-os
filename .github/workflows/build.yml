@@ -16,11 +16,11 @@ name: Build
 
 "jobs":
   check:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@f768ebe9863f6397dd3007d78bc3d2009867a88b
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@5c72c5042941f5aeffc115934557f13b2c31be69
 
   release:
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@f768ebe9863f6397dd3007d78bc3d2009867a88b
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@5c72c5042941f5aeffc115934557f13b2c31be69
     with:
       build-mode: nix-build
       project-name: syncro-os
@@ -31,10 +31,10 @@ name: Build
 
   debug:
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@f768ebe9863f6397dd3007d78bc3d2009867a88b
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@5c72c5042941f5aeffc115934557f13b2c31be69
     with:
       build-mode: shell
-      build-command: make debug
+      build-command: make SHARE_HOST_FOR_DEBUG=0 debug
       project-name: syncro-os
       artifact-name: syncro-os-debug-images
     secrets:
