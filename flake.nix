@@ -21,5 +21,8 @@
       board = "myd-yf135";
       extraExternalSrcs = [ ./overlay ];
       configFragment = ./overlay/syncro-os.fragment;
+      # Project-local lock covering overlay-selected packages (e.g. sdl2).
+      # Regenerate with `make nix-lock`.
+      lockfile = ./buildroot.lock;
     };
 }

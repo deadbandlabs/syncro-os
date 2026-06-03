@@ -2,8 +2,8 @@
 	path = modules/dbl-buildroot
 	url = https://github.com/deadbandlabs/dbl-buildroot.git
 [submodule "modules/ffbtools"]
-	path = modules/ffbtools
+	path = overlay/external/ffbtools
 	url = https://github.com/berarma/ffbtools.git
 [submodule "modules/hshifter-simple"]
-	path = modules/hshifter-simple
+	path = overlay/external/hshifter-simple
 	url = https://git.dbl.sh/austin/hshifter-simple.git

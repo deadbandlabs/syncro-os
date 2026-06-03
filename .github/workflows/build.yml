@@ -16,15 +16,16 @@ name: Build
 
 "jobs":
   check:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@a4539011348a5e115fa8b21e53c8d750a1cdf818
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@76734f371f6310030c939df519c25c1b522bf36e
 
   release:
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@a4539011348a5e115fa8b21e53c8d750a1cdf818
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@76734f371f6310030c939df519c25c1b522bf36e
     with:
       build-mode: nix-build
       project-name: syncro-os
       build-sdk: true
+
     secrets:
       cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
       github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
@@ -52,7 +53,7 @@ name: Build
 
   debug:
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@a4539011348a5e115fa8b21e53c8d750a1cdf818
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@76734f371f6310030c939df519c25c1b522bf36e
     with:
       build-mode: shell
       build-command: make SHARE_HOST_FOR_DEBUG=0 debug

@@ -11,6 +11,7 @@ path = [
   ".gitmodules",
   "flake.lock",
   "flake.nix",
+  "buildroot.lock",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Deadband Inc."
@@ -27,3 +28,17 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Deadband Inc."
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+# Vendored third-party submodules built as local packages with LICENSE files
+# annotate so lint does not require per-file headers
+[[annotations]]
+path = ["overlay/external/ffbtools/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Bernat Arlandis i Mañó"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = ["overlay/external/hshifter-simple/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Austin Shirley"
+SPDX-License-Identifier = "MIT"
