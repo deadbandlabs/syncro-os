@@ -16,30 +16,47 @@ name: Build
 
 "jobs":
   check:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@d71ad6779493180e6dbbe18fdf89a433706dab3d
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@449f46d62094615cb5424095cee8ddd55044954d
 
   lockfile:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/lockfile-reusable.yml@d71ad6779493180e6dbbe18fdf89a433706dab3d
-    secrets: inherit
+    name: Check lockfile is up-to-date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        with:
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+      - name: Check lockfile
+        uses: deadbandlabs/dbl-buildroot/.github/actions/lockfile@449f46d62094615cb5424095cee8ddd55044954d
 
   release:
     name: Build release image (nix)
-    needs: check
+    needs: [check, lockfile]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
           submodules: true
 
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        with:
+          max-jobs: '4'
+          cores: '0'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
       - name: Build
         id: build
-        uses: deadbandlabs/dbl-buildroot/.github/actions/build@d71ad6779493180e6dbbe18fdf89a433706dab3d
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@449f46d62094615cb5424095cee8ddd55044954d
         with:
           build-mode: nix-build
           project-name: syncro-os
           build-sdk: true
-          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
 
       - name: Upload image artifacts
         if: ${{ steps.build.outputs.images-dir != '' }}
@@ -59,22 +76,28 @@ name: Build
 
   debug:
     name: Build debug image (make)
-    needs: check
+    needs: [check, lockfile]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
           submodules: true
 
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        with:
+          max-jobs: '4'
+          cores: '0'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
       - name: Build
         id: build
-        uses: deadbandlabs/dbl-buildroot/.github/actions/build@d71ad6779493180e6dbbe18fdf89a433706dab3d
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@449f46d62094615cb5424095cee8ddd55044954d
         with:
           build-mode: shell
           build-command: make SHARE_HOST_FOR_DEBUG=0 debug
           project-name: syncro-os
-          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
 
       - name: Upload debug image artifacts
         if: ${{ steps.build.outputs.images-dir != '' }}
