@@ -16,27 +16,60 @@ name: Build
 
 "jobs":
   check:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@9918fdd3af05ea943905ee415dffe0bc580543ff
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@a4539011348a5e115fa8b21e53c8d750a1cdf818
 
   release:
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@9918fdd3af05ea943905ee415dffe0bc580543ff
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@a4539011348a5e115fa8b21e53c8d750a1cdf818
     with:
       build-mode: nix-build
       project-name: syncro-os
-      artifact-name: syncro-os-images
+      build-sdk: true
     secrets:
       cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
       github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
 
+  upload-release:
+    name: Upload release artifacts
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upload image artifacts
+        if: ${{ needs.release.outputs.images-dir != '' }}
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: syncro-os-images
+          path: ${{ needs.release.outputs.images-dir }}/
+          if-no-files-found: error
+
+      - name: Upload SDK artifacts
+        if: ${{ needs.release.outputs.sdk-dir != '' }}
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: syncro-os-sdk
+          path: ${{ needs.release.outputs.sdk-dir }}/
+          if-no-files-found: error
+
   debug:
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@9918fdd3af05ea943905ee415dffe0bc580543ff
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@a4539011348a5e115fa8b21e53c8d750a1cdf818
     with:
       build-mode: shell
       build-command: make SHARE_HOST_FOR_DEBUG=0 debug
       project-name: syncro-os
-      artifact-name: syncro-os-debug-images
     secrets:
       cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
       github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
+  upload-debug:
+    name: Upload debug artifacts
+    needs: debug
+    runs-on: ubuntu-latest
+    steps:
+      - name: Upload debug image artifacts
+        if: ${{ needs.debug.outputs.images-dir != '' }}
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: syncro-os-debug-images
+          path: ${{ needs.debug.outputs.images-dir }}/
+          if-no-files-found: error
