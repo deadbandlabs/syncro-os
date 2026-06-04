@@ -19,58 +19,63 @@ name: Build
     uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@76734f371f6310030c939df519c25c1b522bf36e
 
   release:
+    name: Build release image (nix)
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@76734f371f6310030c939df519c25c1b522bf36e
-    with:
-      build-mode: nix-build
-      project-name: syncro-os
-      build-sdk: true
-
-    secrets:
-      cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
-
-  upload-release:
-    name: Upload release artifacts
-    needs: release
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Build
+        id: build
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@76734f371f6310030c939df519c25c1b522bf36e
+        with:
+          build-mode: nix-build
+          project-name: syncro-os
+          build-sdk: true
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
       - name: Upload image artifacts
-        if: ${{ needs.release.outputs.images-dir != '' }}
+        if: ${{ steps.build.outputs.images-dir != '' }}
         uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: syncro-os-images
-          path: ${{ needs.release.outputs.images-dir }}/
+          path: ${{ steps.build.outputs.images-dir }}/
           if-no-files-found: error
 
       - name: Upload SDK artifacts
-        if: ${{ needs.release.outputs.sdk-dir != '' }}
+        if: ${{ steps.build.outputs.sdk-dir != '' }}
         uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: syncro-os-sdk
-          path: ${{ needs.release.outputs.sdk-dir }}/
+          path: ${{ steps.build.outputs.sdk-dir }}/
           if-no-files-found: error
 
   debug:
+    name: Build debug image (make)
     needs: check
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/build-reusable.yml@76734f371f6310030c939df519c25c1b522bf36e
-    with:
-      build-mode: shell
-      build-command: make SHARE_HOST_FOR_DEBUG=0 debug
-      project-name: syncro-os
-    secrets:
-      cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
-
-  upload-debug:
-    name: Upload debug artifacts
-    needs: debug
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Build
+        id: build
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@76734f371f6310030c939df519c25c1b522bf36e
+        with:
+          build-mode: shell
+          build-command: make SHARE_HOST_FOR_DEBUG=0 debug
+          project-name: syncro-os
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
       - name: Upload debug image artifacts
-        if: ${{ needs.debug.outputs.images-dir != '' }}
+        if: ${{ steps.build.outputs.images-dir != '' }}
         uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: syncro-os-debug-images
-          path: ${{ needs.debug.outputs.images-dir }}/
+          path: ${{ steps.build.outputs.images-dir }}/
           if-no-files-found: error
