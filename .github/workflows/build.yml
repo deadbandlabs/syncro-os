@@ -16,7 +16,11 @@ name: Build
 
 "jobs":
   check:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@8d04393c62cde2e7ea78746bd550f33fae48c8c4
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@d71ad6779493180e6dbbe18fdf89a433706dab3d
+
+  lockfile:
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/lockfile-reusable.yml@d71ad6779493180e6dbbe18fdf89a433706dab3d
+    secrets: inherit
 
   release:
     name: Build release image (nix)
@@ -29,7 +33,7 @@ name: Build
 
       - name: Build
         id: build
-        uses: deadbandlabs/dbl-buildroot/.github/actions/build@8d04393c62cde2e7ea78746bd550f33fae48c8c4
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@d71ad6779493180e6dbbe18fdf89a433706dab3d
         with:
           build-mode: nix-build
           project-name: syncro-os
@@ -64,7 +68,7 @@ name: Build
 
       - name: Build
         id: build
-        uses: deadbandlabs/dbl-buildroot/.github/actions/build@8d04393c62cde2e7ea78746bd550f33fae48c8c4
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@d71ad6779493180e6dbbe18fdf89a433706dab3d
         with:
           build-mode: shell
           build-command: make SHARE_HOST_FOR_DEBUG=0 debug
