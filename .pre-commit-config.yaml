@@ -5,7 +5,7 @@
 # `make update-dbl-buildroot`.
 repos:
   - repo: https://github.com/deadbandlabs/dbl-buildroot
-    rev: 76734f371f6310030c939df519c25c1b522bf36e
+    rev: 611dfdf1a6487bc440c123bfbe8d10206b52ec46
     hooks:
       - id: shellcheck
       - id: shfmt
