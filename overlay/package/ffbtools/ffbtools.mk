@@ -5,8 +5,9 @@
 # Set of tools for force feedback testing and debugging on GNU/Linux.
 
 FFBTOOLS_VERSION = 5b089d3c59166001f8bbcf4ef4b01c756a1e1ac3
-FFBTOOLS_SITE = https://github.com/berarma/ffbtools.git
-FFBTOOLS_SITE_METHOD = git
+FFBTOOLS_SITE = $(BR2_EXTERNAL_SYNCRO_OS_PATH)/external/ffbtools
+FFBTOOLS_SITE_METHOD = local
+FFBTOOLS_SOURCE =
 FFBTOOLS_LICENSE_FILES = LICENSE
 
 define FFBTOOLS_BUILD_CMDS

@@ -7,19 +7,102 @@ name: Build
   push:
     branches:
       - main
-      - 'release/*'
+      - "release/*"
   pull_request:
     branches:
       - main
-      - 'release/*'
+      - "release/*"
   workflow_dispatch:
 
 "jobs":
-  build:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/downstream.yml@d804072f1a6fef729c0030e363ead9cd6ef462ad
-    with:
-      project-name: syncro-os
-      dl-cache-key: br-dl-${{ hashFiles('modules/dbl-buildroot/buildroot.lock') }}
-      ccache-key: br-cc-${{ hashFiles('overlay/syncro-os.fragment') }}
-      host-cache-key: br-host-${{ hashFiles('modules/dbl-buildroot/buildroot.lock', 'overlay/syncro-os.fragment') }}
-    secrets: inherit
+  check:
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@449f46d62094615cb5424095cee8ddd55044954d
+
+  lockfile:
+    name: Check lockfile is up-to-date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        with:
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+      - name: Check lockfile
+        uses: deadbandlabs/dbl-buildroot/.github/actions/lockfile@449f46d62094615cb5424095cee8ddd55044954d
+
+  release:
+    name: Build release image (nix)
+    needs: [check, lockfile]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        with:
+          max-jobs: '4'
+          cores: '0'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
+      - name: Build
+        id: build
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@449f46d62094615cb5424095cee8ddd55044954d
+        with:
+          build-mode: nix-build
+          project-name: syncro-os
+          build-sdk: true
+
+      - name: Upload image artifacts
+        if: ${{ steps.build.outputs.images-dir != '' }}
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: syncro-os-images
+          path: ${{ steps.build.outputs.images-dir }}/
+          if-no-files-found: error
+
+      - name: Upload SDK artifacts
+        if: ${{ steps.build.outputs.sdk-dir != '' }}
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: syncro-os-sdk
+          path: ${{ steps.build.outputs.sdk-dir }}/
+          if-no-files-found: error
+
+  debug:
+    name: Build debug image (make)
+    needs: [check, lockfile]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        with:
+          max-jobs: '4'
+          cores: '0'
+          cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
+
+      - name: Build
+        id: build
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@449f46d62094615cb5424095cee8ddd55044954d
+        with:
+          build-mode: shell
+          build-command: make SHARE_HOST_FOR_DEBUG=0 debug
+          project-name: syncro-os
+
+      - name: Upload debug image artifacts
+        if: ${{ steps.build.outputs.images-dir != '' }}
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: syncro-os-debug-images
+          path: ${{ steps.build.outputs.images-dir }}/
+          if-no-files-found: error
