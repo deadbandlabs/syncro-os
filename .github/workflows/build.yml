@@ -16,7 +16,7 @@ name: Build
 
 "jobs":
   check:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@449f46d62094615cb5424095cee8ddd55044954d
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@b76b1eba922dca9e87e0a6719216f347c6c32b3f
 
   lockfile:
     name: Check lockfile is up-to-date
@@ -26,12 +26,12 @@ name: Build
         with:
           submodules: true
       - name: Set up Nix environment
-        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@b76b1eba922dca9e87e0a6719216f347c6c32b3f
         with:
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
           github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
       - name: Check lockfile
-        uses: deadbandlabs/dbl-buildroot/.github/actions/lockfile@449f46d62094615cb5424095cee8ddd55044954d
+        uses: deadbandlabs/dbl-buildroot/.github/actions/lockfile@b76b1eba922dca9e87e0a6719216f347c6c32b3f
 
   release:
     name: Build release image (nix)
@@ -43,7 +43,7 @@ name: Build
           submodules: true
 
       - name: Set up Nix environment
-        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@b76b1eba922dca9e87e0a6719216f347c6c32b3f
         with:
           max-jobs: '4'
           cores: '0'
@@ -52,7 +52,7 @@ name: Build
 
       - name: Build
         id: build
-        uses: deadbandlabs/dbl-buildroot/.github/actions/build@449f46d62094615cb5424095cee8ddd55044954d
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@b76b1eba922dca9e87e0a6719216f347c6c32b3f
         with:
           build-mode: nix-build
           project-name: syncro-os
@@ -60,7 +60,7 @@ name: Build
 
       - name: Upload image artifacts
         if: ${{ steps.build.outputs.images-dir != '' }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
           name: syncro-os-images
           path: ${{ steps.build.outputs.images-dir }}/
@@ -68,7 +68,7 @@ name: Build
 
       - name: Upload SDK artifacts
         if: ${{ steps.build.outputs.sdk-dir != '' }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
           name: syncro-os-sdk
           path: ${{ steps.build.outputs.sdk-dir }}/
@@ -84,7 +84,7 @@ name: Build
           submodules: true
 
       - name: Set up Nix environment
-        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@449f46d62094615cb5424095cee8ddd55044954d
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@b76b1eba922dca9e87e0a6719216f347c6c32b3f
         with:
           max-jobs: '4'
           cores: '0'
@@ -93,7 +93,7 @@ name: Build
 
       - name: Build
         id: build
-        uses: deadbandlabs/dbl-buildroot/.github/actions/build@449f46d62094615cb5424095cee8ddd55044954d
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@b76b1eba922dca9e87e0a6719216f347c6c32b3f
         with:
           build-mode: shell
           build-command: make SHARE_HOST_FOR_DEBUG=0 debug
@@ -101,7 +101,7 @@ name: Build
 
       - name: Upload debug image artifacts
         if: ${{ steps.build.outputs.images-dir != '' }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
         with:
           name: syncro-os-debug-images
           path: ${{ steps.build.outputs.images-dir }}/
