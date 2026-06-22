@@ -1,0 +1,102 @@
+From da9c748b9b99c132f45d58626fe017fb95ecbbe6 Mon Sep 17 00:00:00 2001
+From: Austin Shirley <austin@deadband.dev>
+Date: Thu, 18 Jun 2026 14:09:10 -0600
+Subject: [PATCH] usb: gadget: f_hid: allow configuring the interface string
+
+f_hid hardcodes the HID interface string descriptor to "HID Interface".
+On a composite (IAD) gadget, Windows names each child device after its
+interface string, so every HID function is presented as "HID Interface"
+regardless of the device's iProduct string.
+
+Add a configfs "interface_name" attribute, modelled on f_uac2's
+function_name, so userspace can give each HID function a meaningful name.
+The default remains "HID Interface" for backward compatibility.
+
+copy_gadget_strings() captures the usb_string pointer at
+usb_gstrings_attach() time, so pointing the shared template at the
+per-instance opts->interface_name buffer keeps distinct functions
+independent.
+
+Signed-off-by: Austin Shirley <austin@deadband.dev>
+---
+ drivers/usb/gadget/function/f_hid.c | 47 +++++++++++++++++++++++++++++
+ drivers/usb/gadget/function/u_hid.h |  1 +
+ 2 files changed, 48 insertions(+)
+
+diff --git a/drivers/usb/gadget/function/f_hid.c b/drivers/usb/gadget/function/f_hid.c
+index 3c6b43d06a6d..e67ea081f4ac 100644
+--- a/drivers/usb/gadget/function/f_hid.c
++++ b/drivers/usb/gadget/function/f_hid.c
+@@ -1150,2 +1150,4 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
+ 	struct f_hidg		*hidg = func_to_hidg(f);
++	struct f_hid_opts	*opts =
++		container_of(f->fi, struct f_hid_opts, func_inst);
+ 	struct usb_string	*us;
+@@ -1162,2 +1164,5 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
+ 
++	/* let configfs override the interface name */
++	ct_func_string_defs[CT_FUNC_HID_IDX].s = opts->interface_name;
++
+ 	/* maybe allocate device-global string IDs, and patch descriptors */
+@@ -1385,2 +1390,41 @@ F_HID_OPT(report_length, 16, 65535);
+ 
++static ssize_t f_hid_opts_interface_name_show(struct config_item *item,
++					      char *page)
++{
++	struct f_hid_opts *opts = to_f_hid_opts(item);
++	int result;
++
++	mutex_lock(&opts->lock);
++	result = scnprintf(page, sizeof(opts->interface_name), "%s\n",
++			   opts->interface_name);
++	mutex_unlock(&opts->lock);
++
++	return result;
++}
++
++static ssize_t f_hid_opts_interface_name_store(struct config_item *item,
++					       const char *page, size_t len)
++{
++	struct f_hid_opts *opts = to_f_hid_opts(item);
++	int ret = len;
++
++	mutex_lock(&opts->lock);
++	if (opts->refcnt) {
++		ret = -EBUSY;
++		goto end;
++	}
++
++	if (len && page[len - 1] == '\n')
++		len--;
++
++	scnprintf(opts->interface_name,
++		  min(sizeof(opts->interface_name), len + 1), "%s", page);
++
++end:
++	mutex_unlock(&opts->lock);
++	return ret;
++}
++
++CONFIGFS_ATTR(f_hid_opts_, interface_name);
++
+ static ssize_t f_hid_opts_report_desc_show(struct config_item *item, char *page)
+@@ -1490,2 +1534,3 @@ static struct configfs_attribute *hid_attrs[] = {
+ 	&f_hid_opts_attr_no_out_endpoint,
++	&f_hid_opts_attr_interface_name,
+ 	&f_hid_opts_attr_report_length,
+@@ -1543,2 +1588,4 @@ static struct usb_function_instance *hidg_alloc_inst(void)
+ 	opts->func_inst.free_func_inst = hidg_free_inst;
++	strscpy(opts->interface_name, "HID Interface",
++		sizeof(opts->interface_name));
+ 	ret = &opts->func_inst;
+diff --git a/drivers/usb/gadget/function/u_hid.h b/drivers/usb/gadget/function/u_hid.h
+index a9ed9720caee..66ab84ca901e 100644
+--- a/drivers/usb/gadget/function/u_hid.h
++++ b/drivers/usb/gadget/function/u_hid.h
+@@ -26,2 +26,3 @@ struct f_hid_opts {
+ 	unsigned char			*report_desc;
++	char				interface_name[USB_MAX_STRING_LEN];
+ 	bool				report_desc_alloc;
+-- 
+2.51.2
+

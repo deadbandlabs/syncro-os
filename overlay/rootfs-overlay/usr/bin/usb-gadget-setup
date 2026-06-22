@@ -1,0 +1,125 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# Compose one USB gadget:
+# * HID shifter
+# * HID vendor (comms)
+# * optional ECM (for SSH)
+set -e
+
+G=/sys/kernel/config/usb_gadget/syncro
+
+# HID report descriptor: joystick reporting 32 buttons and no axis.
+#   05 01  Usage Page (Generic Desktop)
+#   09 04  Usage (Joystick)
+#   A1 01  Collection (Application)
+#   05 09    Usage Page (Button)
+#   19 01    Usage Minimum (Button 1)
+#   29 20    Usage Maximum (Button 32)
+#   15 00    Logical Minimum (0)
+#   25 01    Logical Maximum (1)
+#   75 01    Report Size (1 bit)
+#   95 20    Report Count (32)
+#   81 02    Input (Data,Var,Abs)
+#   C0     End Collection
+HID_DESC='\x05\x01\x09\x04\xa1\x01\x05\x09\x19\x01\x29\x20\x15\x00\x25\x01\x75\x01\x95\x20\x81\x02\xc0'
+
+# If already bound, do nothing
+[ -e "$G/UDC" ] && [ -n "$(cat "$G/UDC" 2>/dev/null)" ] && exit 0
+
+modprobe libcomposite 2>/dev/null || true
+mountpoint -q /sys/kernel/config || mount -t configfs none /sys/kernel/config
+
+mkdir -p "$G"
+# TODO: register a real allocated PID
+# VID = 0x1209
+# PID 0x000D
+# pid.codes prototype/test PID (https://pid.codes/1209/000D/),
+echo 0x1209 > "$G/idVendor"
+echo 0x000D > "$G/idProduct"
+echo 0x0100 > "$G/bcdDevice"  # device revision
+echo 0x0200 > "$G/bcdUSB"
+
+# Mark as an IAD composite (Misc / Common Class / Interface Association Descriptor)
+# May be required for Windows to read as multi-function
+echo 0xEF > "$G/bDeviceClass"     # Miscellaneous
+echo 0x02 > "$G/bDeviceSubClass"
+echo 0x01 > "$G/bDeviceProtocol"  # Interface Association Descriptor
+
+# Per-unit identity from die UID hash (OTP words 13-15, byte 0x34)
+UID_NVMEM=/sys/bus/nvmem/devices/stm32-romem0/nvmem
+H=$(dd if="$UID_NVMEM" bs=1 skip=52 count=12 2>/dev/null | sha256sum | cut -c1-16)
+[ ${#H} -eq 16 ] || H=000000000000dead   # fallback if OTP read fails
+
+mkdir -p "$G/strings/0x409"
+echo "Deadband Inc."    > "$G/strings/0x409/manufacturer"
+echo "Syncro H-Shifter" > "$G/strings/0x409/product"
+# Stable per-unit serial from die UID
+echo "SYNCRO-$H" > "$G/strings/0x409/serialnumber"
+
+# ECM ethernet for SSH
+# TODO: gate behind a dev-mode toggle (e.g. `[ -f /etc/syncro/dev-mode ]`)
+# Per-unit MACs from UID hash; 02:db prefix indicates locally-administered + unicast
+# dev_addr = target side (10.55.0.1), host_addr = host side
+DEV_MAC=$(printf '02:db:%s:%s:%s:%s' "${H:0:2}" "${H:2:2}" "${H:4:2}" "${H:6:2}")
+HOST_MAC=$(printf '02:db:%s:%s:%s:%s' "${H:8:2}" "${H:10:2}" "${H:12:2}" "${H:14:2}")
+mkdir -p "$G/functions/ecm.usb0"
+echo "$DEV_MAC"  > "$G/functions/ecm.usb0/dev_addr"
+echo "$HOST_MAC" > "$G/functions/ecm.usb0/host_addr"
+
+# HID joystick function
+mkdir -p "$G/functions/hid.usb0"
+echo 0 > "$G/functions/hid.usb0/protocol"      # 0 = none (generic)
+echo 0 > "$G/functions/hid.usb0/subclass"
+echo 4 > "$G/functions/hid.usb0/report_length" # 32 buttons = 4 bytes
+printf "$HID_DESC" > "$G/functions/hid.usb0/report_desc"
+# Use f_hid interface name patch if available
+# Otheriwise Windows names composite children by interface string "HID Interface"
+[ -e "$G/functions/hid.usb0/interface_name" ] && \
+	echo "Syncro H-Shifter" > "$G/functions/hid.usb0/interface_name"
+
+# Vendor HID function: (telemetry / config / firmware)
+# Only SimHub plugin meant to talks to this (0xFF00 usage page)
+# Using f_hid interrupt OUT endpoint (output item 91 02) avoiding ep0 control
+# Using bidirectional 64-byte reports: payload = 1-byte type + 1-byte version header + data
+#   06 00 FF  Usage Page (Vendor 0xFF00)
+#   09 01     Usage 1
+#   A1 01     Collection (Application)
+#   09 02       Usage 2
+#   15 00       Logical Minimum (0)
+#   26 FF 00    Logical Maximum (255)
+#   75 08       Report Size (8 bits)
+#   95 40       Report Count (64)
+#   81 02       Input  (Data,Var,Abs)
+#   09 03       Usage 3
+#   91 02       Output (Data,Var,Abs)
+#   C0        End Collection
+VHID_DESC='\x06\x00\xff\x09\x01\xa1\x01\x09\x02\x15\x00\x26\xff\x00\x75\x08\x95\x40\x81\x02\x09\x03\x91\x02\xc0'
+mkdir -p "$G/functions/hid.usb1"
+echo 0  > "$G/functions/hid.usb1/protocol"
+echo 0  > "$G/functions/hid.usb1/subclass"
+echo 64 > "$G/functions/hid.usb1/report_length" # 64-byte vendor reports
+printf "$VHID_DESC" > "$G/functions/hid.usb1/report_desc"
+[ -e "$G/functions/hid.usb1/interface_name" ] && \
+	echo "Syncro Comms" > "$G/functions/hid.usb1/interface_name"
+
+# Bind all functions to single UDC
+mkdir -p "$G/configs/c.1/strings/0x409"
+echo "Syncro" > "$G/configs/c.1/strings/0x409/configuration"
+echo 250 > "$G/configs/c.1/MaxPower"
+ln -sf "$G/functions/hid.usb0" "$G/configs/c.1/"
+ln -sf "$G/functions/hid.usb1" "$G/configs/c.1/"
+[ -d "$G/functions/ecm.usb0" ] && ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/"  # dev only
+ls /sys/class/udc | head -n1 > "$G/UDC" # Only 1 UDC on device
+
+udevadm settle # UDC binding is async, wait for udev
+# Static IP on the gadget link
+# Host reaches the board at 10.55.0.1 with host on 10.55.0.2/24.
+if [ -n "$DEV_MAC" ]; then
+	IFC=$(grep -il "$DEV_MAC" /sys/class/net/*/address 2>/dev/null | head -n1)
+	if [ -n "$IFC" ]; then
+		IFC=$(basename "$(dirname "$IFC")")
+		ip addr add 10.55.0.1/24 dev "$IFC" 2>/dev/null || true
+		ip link set "$IFC" up
+	fi
+fi

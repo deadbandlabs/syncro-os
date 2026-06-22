@@ -29,6 +29,14 @@ precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Deadband Inc."
 SPDX-License-Identifier = "GPL-2.0-or-later"
 
+# Project-local package patches (kernel etc.); patch files can't carry SPDX
+# headers in-band, so annotate the tree.
+[[annotations]]
+path = ["overlay/board/patches/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Austin Shirley"
+SPDX-License-Identifier = "GPL-2.0-or-later"
+
 # Vendored third-party submodules built as local packages with LICENSE files
 # annotate so lint does not require per-file headers
 [[annotations]]
