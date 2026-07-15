@@ -349,6 +349,15 @@
       "https://sources.buildroot.net/linuxconsoletools-1.8.1.tar.bz2"
     ]
   },
+  "lrzsz-0.12.21rc.tar.gz": {
+    "algo": "sha256",
+    "checksum": "4d845f239ddcd86735b5dbf01f3869b072ffb6f6c8aa24c346dc4a3c95453c55",
+    "uris": [
+      "http://www.ohse.de/uwe/testing/lrzsz-0.12.21rc.tar.gz",
+      "https://sources.buildroot.net/lrzsz/lrzsz-0.12.21rc.tar.gz",
+      "https://sources.buildroot.net/lrzsz-0.12.21rc.tar.gz"
+    ]
+  },
   "lzo-2.10.tar.gz": {
     "algo": "sha256",
     "checksum": "c0f892943208266f9b6543b3ae308fab6284c5c90e627931446fb49b4221a072",

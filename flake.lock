@@ -1,0 +1,101 @@
+{
+  "nodes": {
+    "dbl-buildroot": {
+      "locked": {
+        "lastModified": 1781755088,
+        "narHash": "sha256-xvju2zhGLfp2yGyNcz4wKlayQ0Lho/Nf7sXgSJmEJg4=",
+        "owner": "deadbandlabs",
+        "repo": "dbl-buildroot",
+        "rev": "7ef0b27d9d3585c6cf2a33e2970043209c522d92",
+        "type": "github"
+      },
+      "original": {
+        "owner": "deadbandlabs",
+        "repo": "dbl-buildroot",
+        "type": "github"
+      }
+    },
+    "fenix": {
+      "inputs": {
+        "nixpkgs": [
+          "syncro-cogbox",
+          "nixpkgs"
+        ],
+        "rust-analyzer-src": "rust-analyzer-src"
+      },
+      "locked": {
+        "lastModified": 1781866565,
+        "narHash": "sha256-tgV76S2cJBrP6PscV+w76E+fWnhBIwAaKB4nhUyK86U=",
+        "owner": "nix-community",
+        "repo": "fenix",
+        "rev": "c01c3907cd877918d03a816a57b419848b442467",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-community",
+        "repo": "fenix",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1781607440,
+        "narHash": "sha256-rxO+uc/KFbSJp+pgyXRuAX6QlG9hJdnt0BXpEQRXY+U=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "3e41b24abd260e8f71dbe2f5737d24122f972158",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "syncro-cogbox": "syncro-cogbox"
+      }
+    },
+    "rust-analyzer-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1781714865,
+        "narHash": "sha256-NIhErKpfs4EUx8N4x8yNYG8/vTzKv9cQn5QmuQI83jM=",
+        "owner": "rust-lang",
+        "repo": "rust-analyzer",
+        "rev": "abb1301c3c14a40645bb2588b1cc858fe374b527",
+        "type": "github"
+      },
+      "original": {
+        "owner": "rust-lang",
+        "ref": "nightly",
+        "repo": "rust-analyzer",
+        "type": "github"
+      }
+    },
+    "syncro-cogbox": {
+      "inputs": {
+        "dbl-buildroot": "dbl-buildroot",
+        "fenix": "fenix",
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1784070969,
+        "narHash": "sha256-Nbh8yuLOOtJjOZ79HgDM1gPTSzXGF9zqjglXsumHOfk=",
+        "ref": "refs/heads/main",
+        "rev": "b371157a604515e95daa578f72b4d16781c1b006",
+        "revCount": 43,
+        "type": "git",
+        "url": "https://git.dbl.sh/deadbandinc/syncro-cogbox"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://git.dbl.sh/deadbandinc/syncro-cogbox"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
