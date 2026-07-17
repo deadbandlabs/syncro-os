@@ -54,8 +54,9 @@ echo 0x02 > "$G/bDeviceSubClass"
 echo 0x01 > "$G/bDeviceProtocol"  # Interface Association Descriptor
 
 # Per-unit identity from die UID hash (OTP words 13-15, byte 0x34)
+# Using word-aligned reads
 UID_NVMEM=/sys/bus/nvmem/devices/stm32-romem0/nvmem
-H=$(dd if="$UID_NVMEM" bs=1 skip=52 count=12 2>/dev/null | sha256sum | cut -c1-16)
+H=$(dd if="$UID_NVMEM" bs=4 skip=13 count=3 2>/dev/null | sha256sum | cut -c1-16)
 [ ${#H} -eq 16 ] || H=000000000000dead   # fallback if OTP read fails
 
 mkdir -p "$G/strings/0x409"
@@ -149,14 +150,17 @@ ln -sf "$G/functions/hid.usb2" "$G/configs/c.1/"
 [ -d "$G/functions/ecm.usb0" ] && ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/"  # dev only
 ls /sys/class/udc | head -n1 > "$G/UDC" # Only 1 UDC on device
 
-udevadm settle # UDC binding is async, wait for udev
 # Static IP on the gadget link
 # Host reaches the board at 10.55.0.1 with host on 10.55.0.2/24.
-if [ -n "$DEV_MAC" ]; then
-	IFC=$(grep -il "$DEV_MAC" /sys/class/net/*/address 2>/dev/null | head -n1)
-	if [ -n "$IFC" ]; then
-		IFC=$(basename "$(dirname "$IFC")")
-		ip addr add 10.55.0.1/24 dev "$IFC" 2>/dev/null || true
-		ip link set "$IFC" up
-	fi
+# Use configfs for netdev name to avoid udev settle
+IFC=""
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+	IFC=$(cat "$G/functions/ecm.usb0/ifname" 2>/dev/null)
+	[ -n "$IFC" ] && [ -e "/sys/class/net/$IFC" ] && break
+	IFC=""
+	sleep 0.1
+done
+if [ -n "$IFC" ]; then
+	ip addr add 10.55.0.1/24 dev "$IFC" 2>/dev/null || true
+	ip link set "$IFC" up
 fi
