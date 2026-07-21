@@ -42,49 +42,59 @@ mkdir -p "$G"
 # VID = 0x1209
 # PID 0x000D
 # pid.codes prototype/test PID (https://pid.codes/1209/000D/),
-echo 0x1209 > "$G/idVendor"
-echo 0x000D > "$G/idProduct"
-echo 0x0100 > "$G/bcdDevice"  # device revision
-echo 0x0200 > "$G/bcdUSB"
+echo 0x1209 >"$G/idVendor"
+echo 0x000D >"$G/idProduct"
+echo 0x0100 >"$G/bcdDevice" # device revision
+echo 0x0200 >"$G/bcdUSB"
 
 # Mark as an IAD composite (Misc / Common Class / Interface Association Descriptor)
 # May be required for Windows to read as multi-function
-echo 0xEF > "$G/bDeviceClass"     # Miscellaneous
-echo 0x02 > "$G/bDeviceSubClass"
-echo 0x01 > "$G/bDeviceProtocol"  # Interface Association Descriptor
+echo 0xEF >"$G/bDeviceClass" # Miscellaneous
+echo 0x02 >"$G/bDeviceSubClass"
+echo 0x01 >"$G/bDeviceProtocol" # Interface Association Descriptor
 
-# Per-unit identity from die UID hash (OTP words 13-15, byte 0x34)
-# Using word-aligned reads
-UID_NVMEM=/sys/bus/nvmem/devices/stm32-romem0/nvmem
-H=$(dd if="$UID_NVMEM" bs=4 skip=13 count=3 2>/dev/null | sha256sum | cut -c1-16)
-[ ${#H} -eq 16 ] || H=000000000000dead   # fallback if OTP read fails
+# Platform-independent identity set by PID 1 before unit startup
+MACHINE_ID=$(tr -d '\n' </etc/machine-id)
+if [ "${#MACHINE_ID}" -ne 32 ]; then
+  echo "Invalid machine ID length" >&2
+  exit 1
+fi
+case "$MACHINE_ID" in
+  *[!0123456789abcdef]*)
+    echo "Invalid machine ID" >&2
+    exit 1
+    ;;
+  # Missing die-UID prefix means the fuse read failed and the ECM MAC is random
+  deadba7d*) ;;
+  *) echo "warning: machine ID not from die UID; ECM MAC changed" >&2 ;;
+esac
 
 mkdir -p "$G/strings/0x409"
-echo "Deadband Inc."    > "$G/strings/0x409/manufacturer"
-echo "Syncro H-Shifter" > "$G/strings/0x409/product"
-# Stable per-unit serial from die UID
-echo "SYNCRO-$H" > "$G/strings/0x409/serialnumber"
+echo "Deadband Inc." >"$G/strings/0x409/manufacturer"
+echo "Syncro H-Shifter" >"$G/strings/0x409/product"
+echo "SYNCRO-$MACHINE_ID" >"$G/strings/0x409/serialnumber"
 
 # ECM ethernet for SSH
 # TODO: gate behind a dev-mode toggle (e.g. `[ -f /etc/syncro/dev-mode ]`)
-# Per-unit MACs from UID hash; 02:db prefix indicates locally-administered + unicast
-# dev_addr = target side (10.55.0.1), host_addr = host side
-DEV_MAC=$(printf '02:db:%s:%s:%s:%s' "${H:0:2}" "${H:2:2}" "${H:4:2}" "${H:6:2}")
-HOST_MAC=$(printf '02:db:%s:%s:%s:%s' "${H:8:2}" "${H:10:2}" "${H:12:2}" "${H:14:2}")
+# Derive both MAC suffixes from all machine ID bits
+# 02:db prefix: locally administered, unicast
+H=$(printf '%s' "$MACHINE_ID" | sha256sum | cut -c1-16)
+DEV_MAC=$(printf '%s\n' "$H" | awk '{printf "02:db:%s:%s:%s:%s\n", substr($0, 1, 2), substr($0, 3, 2), substr($0, 5, 2), substr($0, 7, 2)}')
+HOST_MAC=$(printf '%s\n' "$H" | awk '{printf "02:db:%s:%s:%s:%s\n", substr($0, 9, 2), substr($0, 11, 2), substr($0, 13, 2), substr($0, 15, 2)}')
 mkdir -p "$G/functions/ecm.usb0"
-echo "$DEV_MAC"  > "$G/functions/ecm.usb0/dev_addr"
-echo "$HOST_MAC" > "$G/functions/ecm.usb0/host_addr"
+echo "$DEV_MAC" >"$G/functions/ecm.usb0/dev_addr"
+echo "$HOST_MAC" >"$G/functions/ecm.usb0/host_addr"
 
 # HID joystick function
 mkdir -p "$G/functions/hid.usb0"
-echo 0 > "$G/functions/hid.usb0/protocol"      # 0 = none (generic)
-echo 0 > "$G/functions/hid.usb0/subclass"
-echo 6 > "$G/functions/hid.usb0/report_length"  # 32 buttons (4B) + 1 slider (2B)
-printf "$HID_DESC" > "$G/functions/hid.usb0/report_desc"
+echo 0 >"$G/functions/hid.usb0/protocol" # 0 = none (generic)
+echo 0 >"$G/functions/hid.usb0/subclass"
+echo 6 >"$G/functions/hid.usb0/report_length" # 32 buttons (4B) + 1 slider (2B)
+printf "$HID_DESC" >"$G/functions/hid.usb0/report_desc"
 # Use f_hid interface name patch if available
 # Otheriwise Windows names composite children by interface string "HID Interface"
-[ -e "$G/functions/hid.usb0/interface_name" ] && \
-	echo "Syncro H-Shifter" > "$G/functions/hid.usb0/interface_name"
+[ -e "$G/functions/hid.usb0/interface_name" ] &&
+  echo "Syncro H-Shifter" >"$G/functions/hid.usb0/interface_name"
 
 # Vendor HID function: (telemetry / config / firmware)
 # Only SimHub plugin meant to talks to this (0xFF00 usage page)
@@ -104,12 +114,12 @@ printf "$HID_DESC" > "$G/functions/hid.usb0/report_desc"
 #   C0        End Collection
 VHID_DESC='\x06\x00\xff\x09\x01\xa1\x01\x09\x02\x15\x00\x26\xff\x00\x75\x08\x95\x40\x81\x02\x09\x03\x91\x02\xc0'
 mkdir -p "$G/functions/hid.usb1"
-echo 0  > "$G/functions/hid.usb1/protocol"
-echo 0  > "$G/functions/hid.usb1/subclass"
-echo 64 > "$G/functions/hid.usb1/report_length" # 64-byte vendor reports
-printf "$VHID_DESC" > "$G/functions/hid.usb1/report_desc"
-[ -e "$G/functions/hid.usb1/interface_name" ] && \
-	echo "Syncro Comms" > "$G/functions/hid.usb1/interface_name"
+echo 0 >"$G/functions/hid.usb1/protocol"
+echo 0 >"$G/functions/hid.usb1/subclass"
+echo 64 >"$G/functions/hid.usb1/report_length" # 64-byte vendor reports
+printf "$VHID_DESC" >"$G/functions/hid.usb1/report_desc"
+[ -e "$G/functions/hid.usb1/interface_name" ] &&
+  echo "Syncro Comms" >"$G/functions/hid.usb1/interface_name"
 
 # Raw/bulk binary HID: bidirectional 1024-byte reports (vendor page 0xFF01)
 # Sized for bulk firmware transfer over high-speed interrupt endpoints (~1MB/s)
@@ -127,17 +137,17 @@ printf "$VHID_DESC" > "$G/functions/hid.usb1/report_desc"
 #   C0        End Collection
 RAWHID_DESC='\x06\x01\xff\x09\x01\xa1\x01\x09\x02\x15\x00\x26\xff\x00\x75\x08\x96\x00\x04\x81\x02\x09\x03\x91\x02\xc0'
 mkdir -p "$G/functions/hid.usb2"
-echo 0  > "$G/functions/hid.usb2/protocol"
-echo 0  > "$G/functions/hid.usb2/subclass"
-echo 1024 > "$G/functions/hid.usb2/report_length"
-printf "$RAWHID_DESC" > "$G/functions/hid.usb2/report_desc"
-[ -e "$G/functions/hid.usb2/interface_name" ] && \
-	echo "Syncro Bulk" > "$G/functions/hid.usb2/interface_name"
+echo 0 >"$G/functions/hid.usb2/protocol"
+echo 0 >"$G/functions/hid.usb2/subclass"
+echo 1024 >"$G/functions/hid.usb2/report_length"
+printf "$RAWHID_DESC" >"$G/functions/hid.usb2/report_desc"
+[ -e "$G/functions/hid.usb2/interface_name" ] &&
+  echo "Syncro Bulk" >"$G/functions/hid.usb2/interface_name"
 
 # Bind all functions to single UDC
 mkdir -p "$G/configs/c.1/strings/0x409"
-echo "Syncro" > "$G/configs/c.1/strings/0x409/configuration"
-echo 250 > "$G/configs/c.1/MaxPower"
+echo "Syncro" >"$G/configs/c.1/strings/0x409/configuration"
+echo 250 >"$G/configs/c.1/MaxPower"
 # DWC2 has ~1024 words of TX FIFO RAM, partitioned via g-tx-fifo-size in DTS
 # The board DTS must provide at least two >=128-word TX FIFOs for this config:
 #   256 words for hid.usb2 (1024B reports)
@@ -147,20 +157,20 @@ echo 250 > "$G/configs/c.1/MaxPower"
 ln -sf "$G/functions/hid.usb0" "$G/configs/c.1/"
 ln -sf "$G/functions/hid.usb1" "$G/configs/c.1/"
 ln -sf "$G/functions/hid.usb2" "$G/configs/c.1/"
-[ -d "$G/functions/ecm.usb0" ] && ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/"  # dev only
-ls /sys/class/udc | head -n1 > "$G/UDC" # Only 1 UDC on device
+[ -d "$G/functions/ecm.usb0" ] && ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/" # dev only
+ls /sys/class/udc | head -n1 >"$G/UDC"                                             # Only 1 UDC on device
 
 # Static IP on the gadget link
 # Host reaches the board at 10.55.0.1 with host on 10.55.0.2/24.
 # Use configfs for netdev name to avoid udev settle
 IFC=""
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-	IFC=$(cat "$G/functions/ecm.usb0/ifname" 2>/dev/null)
-	[ -n "$IFC" ] && [ -e "/sys/class/net/$IFC" ] && break
-	IFC=""
-	sleep 0.1
+  IFC=$(cat "$G/functions/ecm.usb0/ifname" 2>/dev/null)
+  [ -n "$IFC" ] && [ -e "/sys/class/net/$IFC" ] && break
+  IFC=""
+  sleep 0.1
 done
 if [ -n "$IFC" ]; then
-	ip addr add 10.55.0.1/24 dev "$IFC" 2>/dev/null || true
-	ip link set "$IFC" up
+  ip addr add 10.55.0.1/24 dev "$IFC" 2>/dev/null || true
+  ip link set "$IFC" up
 fi
