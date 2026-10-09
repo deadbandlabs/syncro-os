@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+[Unit]
+Description=User button default action
+After=usb-gadget.service
+
+[Service]
+ExecStart=/usr/bin/userbtn-default
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

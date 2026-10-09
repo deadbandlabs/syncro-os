@@ -90,7 +90,7 @@ mkdir -p "$G/functions/hid.usb0"
 echo 0 >"$G/functions/hid.usb0/protocol" # 0 = none (generic)
 echo 0 >"$G/functions/hid.usb0/subclass"
 echo 6 >"$G/functions/hid.usb0/report_length" # 32 buttons (4B) + 1 slider (2B)
-printf "$HID_DESC" >"$G/functions/hid.usb0/report_desc"
+printf '%b' "$HID_DESC" >"$G/functions/hid.usb0/report_desc"
 # Use f_hid interface name patch if available
 # Otheriwise Windows names composite children by interface string "HID Interface"
 [ -e "$G/functions/hid.usb0/interface_name" ] &&
@@ -117,7 +117,7 @@ mkdir -p "$G/functions/hid.usb1"
 echo 0 >"$G/functions/hid.usb1/protocol"
 echo 0 >"$G/functions/hid.usb1/subclass"
 echo 64 >"$G/functions/hid.usb1/report_length" # 64-byte vendor reports
-printf "$VHID_DESC" >"$G/functions/hid.usb1/report_desc"
+printf '%b' "$VHID_DESC" >"$G/functions/hid.usb1/report_desc"
 [ -e "$G/functions/hid.usb1/interface_name" ] &&
   echo "Syncro Comms" >"$G/functions/hid.usb1/interface_name"
 
@@ -140,7 +140,7 @@ mkdir -p "$G/functions/hid.usb2"
 echo 0 >"$G/functions/hid.usb2/protocol"
 echo 0 >"$G/functions/hid.usb2/subclass"
 echo 1024 >"$G/functions/hid.usb2/report_length"
-printf "$RAWHID_DESC" >"$G/functions/hid.usb2/report_desc"
+printf '%b' "$RAWHID_DESC" >"$G/functions/hid.usb2/report_desc"
 [ -e "$G/functions/hid.usb2/interface_name" ] &&
   echo "Syncro Bulk" >"$G/functions/hid.usb2/interface_name"
 
@@ -158,7 +158,9 @@ ln -sf "$G/functions/hid.usb0" "$G/configs/c.1/"
 ln -sf "$G/functions/hid.usb1" "$G/configs/c.1/"
 ln -sf "$G/functions/hid.usb2" "$G/configs/c.1/"
 [ -d "$G/functions/ecm.usb0" ] && ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/" # dev only
-ls /sys/class/udc | head -n1 >"$G/UDC"                                             # Only 1 UDC on device
+# Only 1 UDC on device
+UDC=$(find /sys/class/udc -mindepth 1 -maxdepth 1 -print 2>/dev/null | head -n1)
+[ -n "$UDC" ] && basename "$UDC" >"$G/UDC"
 
 # Static IP on the gadget link
 # Host reaches the board at 10.55.0.1 with host on 10.55.0.2/24.

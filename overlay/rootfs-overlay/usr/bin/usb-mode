@@ -1,0 +1,52 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+#
+# Switch USB mux mode
+#   0 (gadget only): PC -> SOM gadget; hub off
+#   1 (host mode):   PC -> SOM gadget -> hub -> Type-A ports
+#   2 (peer mode):   PC -> hub -> Type-A ports + SOM gadget
+#
+# Gadget is unbound when the muxes switch (1/2) during hub reset
+#
+# Usage:
+#   usb-mode [0|1|2]
+
+set -e
+
+STATE=/run/usb-mode
+G=/sys/kernel/config/usb_gadget/syncro
+
+case "$1" in
+  0) sel=0 hub=0 ;;
+  1) sel=0 hub=1 ;;
+  2) sel=1 hub=1 ;;
+  "")
+    cat "$STATE" 2>/dev/null || echo 0
+    exit 0
+    ;;
+  *)
+    echo "usage: ${0##*/} [0|1|2]  (0 gadget, 1 host, 2 peer)" >&2
+    exit 1
+    ;;
+esac
+
+old=$(cat "$STATE" 2>/dev/null || echo 0)
+[ "$1" != "$old" ] || exit 0
+old_sel=0
+[ "$old" != 2 ] || old_sel=1
+udc=
+
+# NB: assumes the only gpioset is the holder from a previous switch
+killall gpioset 2>/dev/null || true
+
+if [ "$sel" != "$old_sel" ]; then
+  udc=$(cat "$G/UDC" 2>/dev/null || true)
+  [ -z "$udc" ] || echo "" >"$G/UDC"                   # unbind gadget
+  gpioset -p 100ms -t 0 HUB_EN=0 USB_MODE_SEL=$old_sel # hub reset, ports off
+  gpioset -p 50ms -t 0 HUB_EN=0 USB_MODE_SEL=$sel      # flip muxes, settle
+fi
+gpioset -z HUB_EN=$hub USB_MODE_SEL=$sel # hub per mode, hold lines
+[ -z "$udc" ] || echo "$udc" >"$G/UDC"   # rebind gadget
+
+echo "$1" >"$STATE"

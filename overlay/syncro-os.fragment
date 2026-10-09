@@ -35,3 +35,7 @@ BR2_TARGET_GENERIC_ROOT_PASSWD=""
 
 # Zmodem for file transfer over UART
 BR2_PACKAGE_LRZSZ=y
+
+# GPIO control with gpioset
+BR2_PACKAGE_LIBGPIOD2=y
+BR2_PACKAGE_LIBGPIOD2_TOOLS=y
