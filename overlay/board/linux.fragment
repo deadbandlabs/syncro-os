@@ -30,3 +30,20 @@ CONFIG_USB_G_SERIAL=m
 CONFIG_USB_MASS_STORAGE=m
 CONFIG_USB_CDC_COMPOSITE=m
 CONFIG_USB_G_HID=m
+
+# Syncro mainboard IO peripherals (using board/dts/parent-linux.dtsi)
+# RGB status LED: TIM1 PWM, multicolor class
+CONFIG_PWM_STM32=y
+CONFIG_LEDS_CLASS_MULTICOLOR=y
+CONFIG_LEDS_PWM_MULTICOLOR=y
+# Expansion ADC (AIO0/AIO1 via IIO)
+CONFIG_IIO=y
+CONFIG_STM32_ADC_CORE=y
+CONFIG_STM32_ADC=y
+# Optional SocketCAN (FDCAN2) (Disabled)
+# Requires external CAN transceiver and &m_can2 active in parent-linux.dtsi
+#CONFIG_CAN=m
+#CONFIG_CAN_RAW=m
+#CONFIG_CAN_DEV=m
+#CONFIG_CAN_M_CAN=m
+#CONFIG_CAN_M_CAN_PLATFORM=m

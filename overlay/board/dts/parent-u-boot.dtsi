@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: (GPL-2.0-or-later OR BSD-3-Clause)
+// Copyright 2026 Deadband Inc.
+/*
+ * Syncro mainboard additions to the U-Boot control DT
+ *
+ * Requires CONFIG_GPIO_HOG (enabled in base uboot.config);
+ * hogs probe in board_r init, allowing LED to light white when U-Boot starts
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+
+/*
+ * Boot solid-white RGB status LED
+ */
+&gpioa {
+	led-blue-boot {
+		gpio-hog;
+		gpios = <9 GPIO_ACTIVE_HIGH>; /* PA9, TIM1_CH2 under Linux */
+		output-low;
+	};
+};
+
+&gpioe {
+	led-red-boot {
+		gpio-hog;
+		gpios = <13 GPIO_ACTIVE_HIGH>; /* PE13, TIM1_CH3 under Linux */
+		output-low;
+	};
+
+	led-green-boot {
+		gpio-hog;
+		gpios = <9 GPIO_ACTIVE_HIGH>; /* PE9, TIM1_CH1 under Linux */
+		output-low;
+	};
+};
+
+/* SD card detect on PD12 */
+&sdmmc1 {
+	cd-gpios = <&gpiod 12 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+};

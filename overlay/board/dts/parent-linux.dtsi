@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: (GPL-2.0-or-later OR BSD-3-Clause)
+// Copyright 2026 Deadband Inc.
+/*
+ * Syncro mainboard on the MYC-YF135 SOM
+ *
+ * Pin assignments:
+ *
+ *   RGB status LED  PE13 TIM1_CH3 (R), PE9 TIM1_CH1 (G), PA9 TIM1_CH2 (B)
+ *   User button     PI1, active low (gpio-keys)
+ *   SD card detect  PD12 (Note: EVK uses PH4)
+ *   USB_MODE_SEL    PF6 low for host, high for peer (100k pulldown)
+ *   HUB_EN          PF7 high enables Fe1.1s (100k pulldown)
+ *   Qwiic (J9)      I2C3: SCL PH3, SDA PH7
+ *   mikroBUS (J8)   SPI1 (SOM side): SCK PC3, SDI PA6, SDO PA3, CS PA4 (gpio)
+ *                   ADC1: AIO0 PA2 INP1, AIO1 PA1 INP3
+ *                   UART5: RX PB5, TX PB13 (optional FDCAN2)
+ *                   INT PF11, RST PA5: plain GPIO
+ */
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/leds/common.h>
+#include <dt-bindings/pwm/pwm.h>
+
+/ {
+	model = "DBL Syncro";
+	compatible = "dbl,syncro", "myir,stm32mp135d-myd-yf135",
+		     "st,stm32mp135";
+
+	/* EVK heartbeat LED on PH12: not present */
+	/delete-node/ leds;
+
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		button-user {
+			label = "user";
+			linux,code = <KEY_PROG1>;
+			gpios = <&gpioi 1 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	/*
+	 * Common anode 3V3, active-low sink (inverted PWM)
+	 * Note: U-Boot boot-white gpio-hog set in U-Boot dtsi
+	 */
+	led-controller {
+		compatible = "pwm-leds-multicolor";
+
+		multi-led {
+			color = <LED_COLOR_ID_RGB>;
+			function = LED_FUNCTION_STATUS;
+			max-brightness = <255>;
+			linux,default-trigger = "heartbeat";
+
+			led-red {
+				color = <LED_COLOR_ID_RED>;
+				pwms = <&pwm1 2 1000000 PWM_POLARITY_INVERTED>;
+			};
+
+			led-green {
+				color = <LED_COLOR_ID_GREEN>;
+				pwms = <&pwm1 0 1000000 PWM_POLARITY_INVERTED>;
+			};
+
+			led-blue {
+				color = <LED_COLOR_ID_BLUE>;
+				pwms = <&pwm1 1 1000000 PWM_POLARITY_INVERTED>;
+			};
+		};
+	};
+
+	/* ADC reference internal using on-SOM RY3408 @ 3.3 V */
+	vdd_adc: regulator-vdd-adc {
+		compatible = "regulator-fixed";
+		regulator-name = "vdd_adc";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		regulator-always-on;
+	};
+};
+
+/* Syncro pin groups; base SOM groups stay in the included dts */
+&pinctrl {
+	pwm1_pins_syncro: pwm1-syncro-0 {
+		pins {
+			pinmux = <STM32_PINMUX('A', 9, AF1)>, /* TIM1_CH2 LED B */
+				 <STM32_PINMUX('E', 13, AF1)>, /* TIM1_CH3 LED R */
+				 <STM32_PINMUX('E', 9, AF1)>; /* TIM1_CH1 LED G */
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+	};
+
+	i2c3_pins_syncro: i2c3-syncro-0 {
+		pins {
+			pinmux = <STM32_PINMUX('H', 3, AF4)>, /* I2C3_SCL */
+				 <STM32_PINMUX('H', 7, AF5)>; /* I2C3_SDA */
+			bias-disable;
+			drive-open-drain;
+			slew-rate = <0>;
+		};
+	};
+
+	adc1_pins_syncro: adc1-syncro-0 {
+		pins {
+			pinmux = <STM32_PINMUX('A', 2, ANALOG)>, /* AIO0 INP1 */
+				 <STM32_PINMUX('A', 1, ANALOG)>; /* AIO1 INP3 */
+		};
+	};
+
+	spi1_pins_syncro: spi1-syncro-0 {
+		pins1 {
+			pinmux = <STM32_PINMUX('C', 3, AF6)>, /* SPI1_SCK */
+				 <STM32_PINMUX('A', 3, AF5)>; /* SPI1_SDO */
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <1>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('A', 6, AF5)>; /* SPI1_SDI */
+			bias-disable;
+		};
+	};
+
+	uart5_pins_syncro: uart5-syncro-0 {
+		pins1 {
+			pinmux = <STM32_PINMUX('B', 13, AF11)>; /* UART5_TX */
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('B', 5, AF11)>; /* UART5_RX */
+			bias-disable;
+		};
+	};
+
+	/* For enabling CAN below; dropped while unused */
+	/omit-if-no-ref/
+	m_can2_pins_syncro: m-can2-syncro-0 {
+		pins1 {
+			pinmux = <STM32_PINMUX('B', 13, AF9)>; /* FDCAN2_TX */
+			slew-rate = <1>;
+			drive-push-pull;
+			bias-disable;
+		};
+		pins2 {
+			pinmux = <STM32_PINMUX('B', 5, AF9)>; /* FDCAN2_RX */
+			bias-disable;
+		};
+	};
+};
+
+/*
+ * USB_MODE_SEL (PF6) and HUB_EN (PF7) plain GPIO inputs at boot
+ */
+&gpiof {
+	gpio-line-names =
+		"", "", "", "",
+		"", "", "USB_MODE_SEL", "HUB_EN",
+		"", "", "", "GPIO_INT",
+		"", "", "", "";
+};
+
+/* mikroBUS RST (PA5): plain GPIO */
+&gpioa {
+	gpio-line-names =
+		"", "", "", "",
+		"", "GPIO_RST", "", "",
+		"", "", "", "",
+		"", "", "", "";
+};
+
+&gpioh {
+	gpio-line-names =
+		"", "", "", "I2C_SCL",
+		"", "", "", "I2C_SDA",
+		"", "", "", "",
+		"", "", "", "";
+};
+
+/* SD card detect on PD12 (differs from EVK) */
+&sdmmc1 {
+	cd-gpios = <&gpiod 12 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+};
+
+/*
+ * Qwiic (J9) + mikroBUS SCL/SDA w/ 10k pull-ups on bus side
+ * Intended to run at 100 kHz (400 kHz untested)
+ */
+&i2c3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c3_pins_syncro>;
+	clock-frequency = <100000>;
+	status = "okay";
+};
+
+&adc_1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&adc1_pins_syncro>;
+	vdda-supply = <&vdd_adc>;
+	vref-supply = <&vdd_adc>;
+	status = "okay";
+};
+
+&adc1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	/*
+	 * 330R series on AIO pins, sample time set for unknown source impedance
+	 */
+	channel@1 {
+		reg = <1>;
+		label = "AIO0";
+		st,min-sample-time-ns = <10000>;
+	};
+
+	channel@3 {
+		reg = <3>;
+		label = "AIO1";
+		st,min-sample-time-ns = <10000>;
+	};
+};
+
+/* mikroBUS Click SPI to appear through spidev
+ * CS is gpio, PA4 intended for ClickID 1-Wire line
+ */
+&spi1 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi1_pins_syncro>;
+	cs-gpios = <&gpioa 4 GPIO_ACTIVE_LOW>;
+	status = "okay";
+
+	spidev@0 {
+		compatible = "rohm,dh2228fv";
+		reg = <0>;
+		spi-max-frequency = <10000000>;
+	};
+};
+
+/*
+ * mikroBUS RX/TX pins, UART5 by default + CAN capable
+ * Replace this node with a &m_can2 enable
+ * (pinctrl <&m_can2_pins_syncro>, both pins AF9)
+ * and uncomment CAN options in board/linux.fragment
+ */
+&uart5 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart5_pins_syncro>;
+	status = "okay";
+};
+
+/* RGB LED PWM on TIM1 (R CH3, G CH1, B CH2) */
+&timers1 {
+	/delete-property/ dmas;
+	/delete-property/ dma-names;
+	status = "okay";
+
+	pwm1: pwm {
+		pinctrl-names = "default";
+		pinctrl-0 = <&pwm1_pins_syncro>;
+		status = "okay";
+	};
+};
