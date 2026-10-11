@@ -304,6 +304,15 @@
       "https://sources.buildroot.net/libffi-3.4.6.tar.gz"
     ]
   },
+  "libgpiod-2.2.tar.xz": {
+    "algo": "sha256",
+    "checksum": "ee29735890eb1cc0e4b494001da5163d1a9c4735343201d22485db313601ca07",
+    "uris": [
+      "https://www.kernel.org/pub/software/libs/libgpiod/libgpiod-2.2.tar.xz",
+      "https://sources.buildroot.net/libgpiod2/libgpiod-2.2.tar.xz",
+      "https://sources.buildroot.net/libgpiod-2.2.tar.xz"
+    ]
+  },
   "libtool-2.4.6.tar.xz": {
     "algo": "sha256",
     "checksum": "7c87a8c2c8c0fc9cd5019e402bed4292462d00a718a7cd5f11218153bf28b26f",
