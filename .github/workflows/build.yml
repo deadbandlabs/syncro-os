@@ -16,7 +16,7 @@ name: Build
 
 "jobs":
   check:
-    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@6c163e1a29d8f034b9c3f4a489f9db695c20817c
+    uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@33fb891b38ba8d098aef17657db0688680c85dc3
 
   lockfile:
     name: Check lockfile is up-to-date
@@ -26,12 +26,12 @@ name: Build
         with:
           submodules: true
       - name: Set up Nix environment
-        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@6c163e1a29d8f034b9c3f4a489f9db695c20817c
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@33fb891b38ba8d098aef17657db0688680c85dc3
         with:
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
           github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
       - name: Check lockfile
-        uses: deadbandlabs/dbl-buildroot/.github/actions/lockfile@6c163e1a29d8f034b9c3f4a489f9db695c20817c
+        uses: deadbandlabs/dbl-buildroot/.github/actions/lockfile@33fb891b38ba8d098aef17657db0688680c85dc3
 
   release:
     name: Build release image (nix)
@@ -43,7 +43,7 @@ name: Build
           submodules: true
 
       - name: Set up Nix environment
-        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@6c163e1a29d8f034b9c3f4a489f9db695c20817c
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@33fb891b38ba8d098aef17657db0688680c85dc3
         with:
           max-jobs: '4'
           cores: '0'
@@ -52,7 +52,7 @@ name: Build
 
       - name: Build
         id: build
-        uses: deadbandlabs/dbl-buildroot/.github/actions/build@6c163e1a29d8f034b9c3f4a489f9db695c20817c
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@33fb891b38ba8d098aef17657db0688680c85dc3
         with:
           build-mode: nix-build
           project-name: syncro-os
@@ -84,7 +84,7 @@ name: Build
           submodules: true
 
       - name: Set up Nix environment
-        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@6c163e1a29d8f034b9c3f4a489f9db695c20817c
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@33fb891b38ba8d098aef17657db0688680c85dc3
         with:
           max-jobs: '4'
           cores: '0'
@@ -93,7 +93,7 @@ name: Build
 
       - name: Build
         id: build
-        uses: deadbandlabs/dbl-buildroot/.github/actions/build@6c163e1a29d8f034b9c3f4a489f9db695c20817c
+        uses: deadbandlabs/dbl-buildroot/.github/actions/build@33fb891b38ba8d098aef17657db0688680c85dc3
         with:
           build-mode: shell
           build-command: make debug
