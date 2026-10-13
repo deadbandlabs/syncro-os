@@ -2,11 +2,11 @@
   "nodes": {
     "dbl-buildroot": {
       "locked": {
-        "lastModified": 1781755088,
-        "narHash": "sha256-xvju2zhGLfp2yGyNcz4wKlayQ0Lho/Nf7sXgSJmEJg4=",
+        "lastModified": 1791828948,
+        "narHash": "sha256-q4yhCN2H1PDRJG/FCIW4/MLVCp4FR4lRGXvcWLFbBUM=",
         "owner": "deadbandlabs",
         "repo": "dbl-buildroot",
-        "rev": "7ef0b27d9d3585c6cf2a33e2970043209c522d92",
+        "rev": "f197a3d1c3330bb924616c0d6a67f4244ab00d05",
         "type": "github"
       },
       "original": {
@@ -82,11 +82,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1784263739,
-        "narHash": "sha256-kUYV1f0RhWIN3qmOM3UHGstsnwoCYE2VhnncKUkNiQw=",
+        "lastModified": 1791864304,
+        "narHash": "sha256-uakVOsP87K6fKUwGtjR+HT7StMjcG2WpY5CLKHrPzcg=",
         "ref": "refs/heads/main",
-        "rev": "7b1c46ca215804e668c2a3190208f2f8ea768824",
-        "revCount": 48,
+        "rev": "5d97e7f8fe33a8fdd520226ab5d92811300aa34b",
+        "revCount": 50,
         "type": "git",
         "url": "https://git.dbl.sh/deadbandinc/syncro-cogbox"
       },
