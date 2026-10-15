@@ -19,13 +19,15 @@
 
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/input/input.h>
-#include <dt-bindings/leds/common.h>
-#include <dt-bindings/pwm/pwm.h>
 
 / {
 	model = "DBL Syncro";
 	compatible = "dbl,syncro", "myir,stm32mp135d-myd-yf135",
 		     "st,stm32mp135";
+
+	aliases {
+		serial1 = &uart5;
+	};
 
 	/* EVK heartbeat LED on PH12: not present */
 	/delete-node/ leds;
@@ -41,32 +43,13 @@
 	};
 
 	/*
-	 * Common anode 3V3, active-low sink (inverted PWM)
-	 * Note: U-Boot boot-white gpio-hog set in U-Boot dtsi
+	 * RGB status LED pattern table for led-dma (syncro-led)
+	 * Must match BUF_BASE/BUF_SIZE in led-dma.c
 	 */
-	led-controller {
-		compatible = "pwm-leds-multicolor";
-
-		multi-led {
-			color = <LED_COLOR_ID_RGB>;
-			function = LED_FUNCTION_STATUS;
-			max-brightness = <255>;
-			linux,default-trigger = "heartbeat";
-
-			led-red {
-				color = <LED_COLOR_ID_RED>;
-				pwms = <&pwm1 2 1000000 PWM_POLARITY_INVERTED>;
-			};
-
-			led-green {
-				color = <LED_COLOR_ID_GREEN>;
-				pwms = <&pwm1 0 1000000 PWM_POLARITY_INVERTED>;
-			};
-
-			led-blue {
-				color = <LED_COLOR_ID_BLUE>;
-				pwms = <&pwm1 1 1000000 PWM_POLARITY_INVERTED>;
-			};
+	reserved-memory {
+		led_dma: led-dma@ccffc000 {
+			reg = <0xccffc000 0x4000>;
+			no-map;
 		};
 	};
 
@@ -82,17 +65,6 @@
 
 /* Syncro pin groups; base SOM groups stay in the included dts */
 &pinctrl {
-	pwm1_pins_syncro: pwm1-syncro-0 {
-		pins {
-			pinmux = <STM32_PINMUX('A', 9, AF1)>, /* TIM1_CH2 LED B */
-				 <STM32_PINMUX('E', 13, AF1)>, /* TIM1_CH3 LED R */
-				 <STM32_PINMUX('E', 9, AF1)>; /* TIM1_CH1 LED G */
-			bias-disable;
-			drive-push-pull;
-			slew-rate = <0>;
-		};
-	};
-
 	i2c3_pins_syncro: i2c3-syncro-0 {
 		pins {
 			pinmux = <STM32_PINMUX('H', 3, AF4)>, /* I2C3_SCL */
@@ -254,15 +226,27 @@
 	status = "okay";
 };
 
-/* RGB LED PWM on TIM1 (R CH3, G CH1, B CH2) */
+/*
+ * RGB LED PWM on TIM1 (R CH3, G CH1, B CH2), driven by led-dma (syncro-led)
+ * TIM1 clock held by leaving pwm bound with no consumers
+ * No pinctrl, would defer the pwm probe (and the LED) until Linux pinctrl is up
+ */
 &timers1 {
 	/delete-property/ dmas;
 	/delete-property/ dma-names;
 	status = "okay";
 
 	pwm1: pwm {
-		pinctrl-names = "default";
-		pinctrl-0 = <&pwm1_pins_syncro>;
 		status = "okay";
 	};
+};
+
+/* DMA2 + DMAMUX1 channels 8-15 are left to led-dma (syncro-led) */
+&dmamux1 {
+	dma-masters = <&dma1>;
+	dma-channels = <8>;
+};
+
+&dma2 {
+	status = "disabled";
 };

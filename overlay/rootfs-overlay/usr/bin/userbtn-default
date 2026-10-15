@@ -3,10 +3,26 @@
 # Copyright 2026 Deadband Inc.
 #
 # Default handler for user button before cogboxd or other EVIOCGRAB application
-# Cycles usb-mode 0 -> 1 -> 2 -> 0 on every platform-gpio-keys-event
+# Cycles usb-mode 0 -> 1 -> 2 -> 0 on every platform-gpio-keys-event,
+# and shows the selected mode on the status LED
 set -e
 
 DEV=${1:-/dev/input/by-path/platform-gpio-keys-event}
+CTL=/run/led-dma/ctl
+LED_COLOR='#c8c8c8' # match boot default
+LED_MS=7000
+LED_RAMP='@40'
+
+led_mode() {
+  [ -p "$CTL" ] || return 0
+  case "$1" in
+    0) p="blink $LED_COLOR $LED_MS $RAMP" ;;
+    1) p="blink2 $LED_COLOR $LED_MS $RAMP" ;;
+    2) p="blink3 $LED_COLOR $LED_MS $RAMP" ;;
+    *) return 0 ;;
+  esac
+  { echo "$p" >"$CTL"; } 2>/dev/null &
+}
 
 exec 3<"$DEV"
 while :; do
@@ -19,5 +35,7 @@ while :; do
   #   sec(2) usec(2) type code value(2)
   # EV_KEY(1) KEY_PROG1(148) press(1); ignore release, autorepeat, SYN
   [ "$5 $6 $7" = "1 148 1" ] || continue
-  usb-mode $((($(usb-mode) + 1) % 3)) || true
+  mode=$((($(usb-mode) + 1) % 3))
+  usb-mode "$mode" || true
+  led_mode "$mode"
 done

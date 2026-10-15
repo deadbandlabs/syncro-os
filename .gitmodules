@@ -7,3 +7,6 @@
 [submodule "modules/hshifter-simple"]
 	path = overlay/external/hshifter-simple
 	url = https://git.dbl.sh/austin/hshifter-simple.git
+[submodule "overlay/external/syncro-led"]
+	path = overlay/external/syncro-led
+	url = https://git.dbl.sh/deadbandinc/syncro-led.git

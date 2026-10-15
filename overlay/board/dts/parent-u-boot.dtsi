@@ -3,36 +3,109 @@
 /*
  * Syncro mainboard additions to the U-Boot control DT
  *
- * Requires CONFIG_GPIO_HOG (enabled in base uboot.config);
- * hogs probe in board_r init, allowing LED to light white when U-Boot starts
+ * RGB LED boot status.
+ * Normal boot FIP drives TIM1 PWM via pwm-leds (CONFIG_LED_PWM, board/uboot.fragment)
+ * and leaves the timer running for led-dma (syncro-led) to take over.
+ * Programmer/DFU FIP has no LED_PWM driver, uses plain gpio-leds.
  */
 
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pwm/pwm.h>
+
+/* Reduced boot brightness (in 0-255 duty) */
+#define LED_BOOT_LEVEL	48
+/* 20 kHz; led-dma derives its step rate PSC/ARR set up here */
+#define LED_PERIOD_NS	50000
+
+&pinctrl {
+	pwm1_pins_syncro: pwm1-syncro-0 {
+		pins {
+			pinmux = <STM32_PINMUX('A', 9, AF1)>, /* TIM1_CH2 LED B */
+				 <STM32_PINMUX('E', 13, AF1)>, /* TIM1_CH3 LED R */
+				 <STM32_PINMUX('E', 9, AF1)>; /* TIM1_CH1 LED G */
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+	};
+};
 
 /*
- * Boot solid-white RGB status LED
+ * CONFIG_ENV_IS_IN_UBI is only set for non-pgorammer FIP
  */
-&gpioa {
-	led-blue-boot {
-		gpio-hog;
-		gpios = <9 GPIO_ACTIVE_HIGH>; /* PA9, TIM1_CH2 under Linux */
-		output-low;
+#ifdef CONFIG_ENV_IS_IN_UBI
+
+&timers1 {
+	status = "okay";
+
+	pwm1: pwm {
+		pinctrl-names = "default";
+		pinctrl-0 = <&pwm1_pins_syncro>;
+		status = "okay";
 	};
 };
 
-&gpioe {
-	led-red-boot {
-		gpio-hog;
-		gpios = <13 GPIO_ACTIVE_HIGH>; /* PE13, TIM1_CH3 under Linux */
-		output-low;
-	};
+/*
+ * Common anode 3V3, active-low sink
+ * U-Boot led_pwm takes polarity from active-low only, one LED per channel
+ */
+/ {
+	pwmleds {
+		compatible = "pwm-leds";
 
-	led-green-boot {
-		gpio-hog;
-		gpios = <9 GPIO_ACTIVE_HIGH>; /* PE9, TIM1_CH1 under Linux */
-		output-low;
+		led-red {
+			pwms = <&pwm1 2 LED_PERIOD_NS PWM_POLARITY_INVERTED>;
+			active-low;
+			max-brightness = <255>;
+			u-boot,default-brightness = <LED_BOOT_LEVEL>;
+			default-state = "on";
+		};
+
+		led-green {
+			pwms = <&pwm1 0 LED_PERIOD_NS PWM_POLARITY_INVERTED>;
+			active-low;
+			max-brightness = <255>;
+			u-boot,default-brightness = <LED_BOOT_LEVEL>;
+			default-state = "on";
+		};
+
+		led-blue {
+			pwms = <&pwm1 1 LED_PERIOD_NS PWM_POLARITY_INVERTED>;
+			active-low;
+			max-brightness = <255>;
+			u-boot,default-brightness = <LED_BOOT_LEVEL>;
+			default-state = "on";
+		};
 	};
 };
+
+#else
+
+/*
+ * Plain green LED, uses node leds-programmer to not collide with EVK heartbeat
+ */
+/ {
+	leds-programmer {
+		compatible = "gpio-leds";
+
+		led-red {
+			gpios = <&gpioe 13 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		led-green {
+			gpios = <&gpioe 9 GPIO_ACTIVE_LOW>;
+			default-state = "on";
+		};
+
+		led-blue {
+			gpios = <&gpioa 9 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+	};
+};
+
+#endif
 
 /* SD card detect on PD12 */
 &sdmmc1 {

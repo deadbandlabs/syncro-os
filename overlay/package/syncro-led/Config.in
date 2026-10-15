@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+config BR2_PACKAGE_SYNCRO_LED
+	bool "syncro-led"
+	depends on BR2_INIT_SYSTEMD
+	help
+	  led-dma: hardware-timed RGB status LED patterns on DMA2

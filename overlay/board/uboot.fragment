@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+# RGB LED at boot to white as TIM1 PWM (see pwm-leds in board/dts/parent-u-boot.dtsi)
+CONFIG_LED_PWM=y

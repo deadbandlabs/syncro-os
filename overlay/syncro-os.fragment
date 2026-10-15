@@ -7,6 +7,7 @@
 BR2_TARGET_GENERIC_HOSTNAME="syncro-os"
 BR2_TARGET_GENERIC_ISSUE="Syncro OS"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/linux.fragment"
+BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/uboot.fragment"
 
 # Stack syncro-os rootfs overlay on top of the base board overlay
 # NB: relies on merge-defconfig.py accumulating BR2_ROOTFS_OVERLAY
@@ -28,6 +29,9 @@ BR2_PACKAGE_KBD=n
 
 BR2_PACKAGE_FFB_TOOLS=y
 BR2_PACKAGE_HSHIFTER=y
+
+# DMA Status LED engine
+BR2_PACKAGE_SYNCRO_LED=y
 
 # Use Dropbear for SSHd over the USB ECM gadget
 BR2_PACKAGE_DROPBEAR=y

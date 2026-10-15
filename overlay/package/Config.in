@@ -4,3 +4,4 @@
 
 source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/ffbtools/Config.in"
 source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/hshifter/Config.in"
+source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/syncro-led/Config.in"
