@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# Apps must match ID and SYSEXT_LEVEL in extension-release.app
+# Bump SYSEXT_LEVEL when ABI breaks to prevent broken downgrades
+NAME="Syncro OS"
+ID=syncro-os
+ID_LIKE=buildroot
+PRETTY_NAME="Syncro OS"
+SYSEXT_LEVEL=1

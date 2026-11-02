@@ -1,4 +1,13 @@
 {
+  "LVM2.2.03.27.tgz": {
+    "algo": "sha512",
+    "checksum": "02607797f067b2b26d615b9a182ad70017e61d436e3866acf820a04154e503fb59114e9a4540a273d9f570d0337332ca995fb3be83c11eadaca53c1b826eb810",
+    "uris": [
+      "https://sourceware.org/ftp/lvm2/LVM2.2.03.27.tgz",
+      "https://sources.buildroot.net/lvm2/LVM2.2.03.27.tgz",
+      "https://sources.buildroot.net/LVM2.2.03.27.tgz"
+    ]
+  },
   "Python-3.12.14.tar.xz": {
     "algo": "sha256",
     "checksum": "5c8462af5790baf43a321a1559dbe0db06d1be4300fb85fb53c40060668e548a",
@@ -143,6 +152,15 @@
       "https://sources.buildroot.net/confuse-3.3.tar.xz"
     ]
   },
+  "cryptsetup-2.8.4.tar.xz": {
+    "algo": "sha256",
+    "checksum": "443e46f8964c9acc780f455afbb8e23aa0e8ed7ec504cfc59e04f406fa1e8a83",
+    "uris": [
+      "https://cdn.kernel.org/pub/linux/utils/cryptsetup/v2.8/cryptsetup-2.8.4.tar.xz",
+      "https://sources.buildroot.net/cryptsetup/cryptsetup-2.8.4.tar.xz",
+      "https://sources.buildroot.net/cryptsetup-2.8.4.tar.xz"
+    ]
+  },
   "dbus-1.14.10.tar.xz": {
     "algo": "sha256",
     "checksum": "ba1f21d2bd9d339da2d4aa8780c09df32fea87998b73da24f49ab9df1e36a50f",
@@ -278,6 +296,15 @@
       "https://sources.buildroot.net/jinja2-3.1.6.tar.gz"
     ]
   },
+  "json-c-0.18.tar.gz": {
+    "algo": "sha256",
+    "checksum": "876ab046479166b869afc6896d288183bbc0e5843f141200c677b3e8dfb11724",
+    "uris": [
+      "https://s3.amazonaws.com/json-c_releases/releases/json-c-0.18.tar.gz",
+      "https://sources.buildroot.net/json-c/json-c-0.18.tar.gz",
+      "https://sources.buildroot.net/json-c-0.18.tar.gz"
+    ]
+  },
   "kmod-33.tar.xz": {
     "algo": "sha256",
     "checksum": "dc768b3155172091f56dc69430b5481f2d76ecd9ccb54ead8c2540dbcf5ea9bc",
@@ -285,6 +312,24 @@
       "https://cdn.kernel.org/pub/linux/utils/kernel/kmod/kmod-33.tar.xz",
       "https://sources.buildroot.net/kmod/kmod-33.tar.xz",
       "https://sources.buildroot.net/kmod-33.tar.xz"
+    ]
+  },
+  "libaio-0.3.113.tar.gz": {
+    "algo": "sha512",
+    "checksum": "65c30a102433bf8386581b03fc706d84bd341be249fbdee11a032b237a7b239e8c27413504fef15e2797b1acd67f752526637005889590ecb380e2e120ab0b71",
+    "uris": [
+      "https://releases.pagure.org/libaio/libaio-0.3.113.tar.gz",
+      "https://sources.buildroot.net/libaio/libaio-0.3.113.tar.gz",
+      "https://sources.buildroot.net/libaio-0.3.113.tar.gz"
+    ]
+  },
+  "libargon2-20190702.tar.gz": {
+    "algo": "sha256",
+    "checksum": "daf972a89577f8772602bf2eb38b6a3dd3d922bf5724d45e7f9589b5e830442c",
+    "uris": [
+      "https://github.com/P-H-C/phc-winner-argon2/archive/20190702/libargon2-20190702.tar.gz",
+      "https://sources.buildroot.net/libargon2/libargon2-20190702.tar.gz",
+      "https://sources.buildroot.net/libargon2-20190702.tar.gz"
     ]
   },
   "libcap-2.73.tar.xz": {
@@ -357,6 +402,15 @@
       "http://www.ohse.de/uwe/testing/lrzsz-0.12.21rc.tar.gz",
       "https://sources.buildroot.net/lrzsz/lrzsz-0.12.21rc.tar.gz",
       "https://sources.buildroot.net/lrzsz-0.12.21rc.tar.gz"
+    ]
+  },
+  "lz4-1.10.0.tar.gz": {
+    "algo": "sha256",
+    "checksum": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+    "uris": [
+      "https://github.com/lz4/lz4/archive/v1.10.0/lz4-1.10.0.tar.gz",
+      "https://sources.buildroot.net/lz4/lz4-1.10.0.tar.gz",
+      "https://sources.buildroot.net/lz4-1.10.0.tar.gz"
     ]
   },
   "lzo-2.10.tar.gz": {
@@ -474,6 +528,15 @@
       "https://distfiles.ariadne.space/pkgconf/pkgconf-2.3.0.tar.xz",
       "https://sources.buildroot.net/pkgconf/pkgconf-2.3.0.tar.xz",
       "https://sources.buildroot.net/pkgconf-2.3.0.tar.xz"
+    ]
+  },
+  "popt-1.19.tar.gz": {
+    "algo": "sha256",
+    "checksum": "c25a4838fc8e4c1c8aacb8bd620edb3084a3d63bf8987fdad3ca2758c63240f9",
+    "uris": [
+      "http://ftp.rpm.org/popt/releases/popt-1.x/popt-1.19.tar.gz",
+      "https://sources.buildroot.net/popt/popt-1.19.tar.gz",
+      "https://sources.buildroot.net/popt-1.19.tar.gz"
     ]
   },
   "pycparser-2.22.tar.gz": {

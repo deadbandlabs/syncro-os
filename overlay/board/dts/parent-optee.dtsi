@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: (GPL-2.0-or-later OR BSD-3-Clause)
+// Copyright 2026 Deadband Inc.
+/*
+ * Syncro additions to the OP-TEE DT
+ */
+
+#include <dt-bindings/gpio/stm32mp_gpio.h>
+
+/*
+ * PA14 = SOM EEPROM write-protect (high = protected, SOM pull-up).
+ */
+&gpioa {
+	st,protreg = <TZPROT(14)>;
+};

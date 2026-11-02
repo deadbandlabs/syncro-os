@@ -9,6 +9,18 @@ BR2_TARGET_GENERIC_ISSUE="Syncro OS"
 BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/linux.fragment"
 BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/uboot.fragment"
 
+BR2_PACKAGE_DBL_VERIFIED_BOOT=y
+# BR2_PACKAGE_DBL_OTP_WRITE is not set
+# Placeholder certs, see keys/README.md
+BR2_PACKAGE_DBL_RAUC_KEYRING="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/rauc-keyring.pem"
+BR2_PACKAGE_DBL_VERITY_SIG_CERTS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/sysext.crt"
+
+# Apps: signed sysext images in a RAUC artifact repo (board/rauc-system.conf)
+BR2_PACKAGE_SYSTEMD_SYSEXT=y
+BR2_PACKAGE_CRYPTSETUP=y
+# Using device-mapper only
+# BR2_PACKAGE_LVM2_STANDARD_INSTALL is not set
+
 # Stack syncro-os rootfs overlay on top of the base board overlay
 # NB: relies on merge-defconfig.py accumulating BR2_ROOTFS_OVERLAY
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/rootfs-overlay"

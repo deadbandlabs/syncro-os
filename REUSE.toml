@@ -24,6 +24,8 @@ path = [
   "overlay/external.mk",
   "overlay/Config.in",
   "overlay/package/Config.in",
+  "overlay/keys/*",
+  "overlay/board/README.md",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Deadband Inc."

@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# RAUC post-install handler: activates a newly installed app without a reboot.
+# NB: Bundles without an apps/ image (OS updates) do nothing.
+
+set -eu
+
+grep -q '^\[image\.apps/' "$RAUC_BUNDLE_MOUNT_POINT/manifest.raucm" || exit 0
+# With Combined OS + app bundle, reboot activates both
+grep -q '^\[image\.rootfs\]' "$RAUC_BUNDLE_MOUNT_POINT/manifest.raucm" && exit 0
+
+systemctl reset-failed cogboxd.service xferd.service 2>/dev/null || true
+systemctl restart systemd-sysext.service

@@ -82,11 +82,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1792013853,
-        "narHash": "sha256-IMgB3Iq7AxetoYsoyXzeWJfVxfhhMsUsg+MZzYwzn0A=",
+        "lastModified": 1793330014,
+        "narHash": "sha256-s0eNWrDwiIxo7Y9hzf1OL/TMviV8lBzguDcqEnsyFWA=",
         "ref": "refs/heads/main",
-        "rev": "0ec000b914d3e6de09ddad3091fa723d43a57e08",
-        "revCount": 51,
+        "rev": "3ea7a6dbaa00ae39c2e6bd93955d2014164db434",
+        "revCount": 52,
         "type": "git",
         "url": "https://git.dbl.sh/deadbandinc/syncro-cogbox"
       },
