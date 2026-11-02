@@ -2,6 +2,4 @@
 # Add `source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/foo/Config.in"`
 # entries here as you add custom packages.
 
-source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/ffbtools/Config.in"
-source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/hshifter/Config.in"
 source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/syncro-led/Config.in"

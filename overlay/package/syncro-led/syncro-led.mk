@@ -4,7 +4,7 @@
 SYNCRO_LED_VERSION = 1
 SYNCRO_LED_SITE = $(BR2_EXTERNAL_SYNCRO_OS_PATH)/external/syncro-led
 SYNCRO_LED_SITE_METHOD = local
-# No tarball: keeps local source out of the nix lockfile (as hshifter)
+# No tarball: keeps local source out of the nix lockfile
 SYNCRO_LED_SOURCE =
 SYNCRO_LED_LICENSE = GPL-2.0-or-later
 SYNCRO_LED_LICENSE_FILES = LICENSE

@@ -33,8 +33,9 @@ The tree contains only `/usr`:
 - units under `usr/lib/systemd/system/`; no `/etc`, no new `[Install]` enablement
 
 Signed by two keys
+
 1. The bundle with a RAUC key that chains to `keys/rauc-keyring.pem`
-2. The root hash with the key of `keys/sysext.crt` (kernel trusted keyring)
+1. The root hash with the key of `keys/sysext.crt` (kernel trusted keyring)
 
 See `keys/README.md`.
 
@@ -47,9 +48,9 @@ Packaging lives in syncro-cogbox.
 RAUC then:
 
 1. Checks the bundle signature and refuses plain bundles
-2. Copies `app.raw` to `/mnt/overlay/apps/.artifact-app-<sha256>` and flips the
+1. Copies `app.raw` to `/mnt/overlay/apps/.artifact-app-<sha256>` and flips the
    `/mnt/overlay/apps/app` symlink (artifact repo, `rauc-system.conf`)
-3. Runs `/usr/lib/syncro/app-post-install`, which restarts `systemd-sysext.service`;
+1. Runs `/usr/lib/syncro/app-post-install`, which restarts `systemd-sysext.service`;
    app units restart with it (`PartOf=systemd-sysext.service`)
 
 At boot, `systemd-sysext` merges `/etc/extensions/app.raw -> /mnt/overlay/apps/app` into

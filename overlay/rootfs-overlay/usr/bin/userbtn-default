@@ -16,9 +16,9 @@ LED_RAMP='@40'
 led_mode() {
   [ -p "$CTL" ] || return 0
   case "$1" in
-    0) p="blink $LED_COLOR $LED_MS $RAMP" ;;
-    1) p="blink2 $LED_COLOR $LED_MS $RAMP" ;;
-    2) p="blink3 $LED_COLOR $LED_MS $RAMP" ;;
+    0) p="blink $LED_COLOR $LED_MS $LED_RAMP" ;;
+    1) p="blink2 $LED_COLOR $LED_MS $LED_RAMP" ;;
+    2) p="blink3 $LED_COLOR $LED_MS $LED_RAMP" ;;
     *) return 0 ;;
   esac
   { echo "$p" >"$CTL"; } 2>/dev/null &
