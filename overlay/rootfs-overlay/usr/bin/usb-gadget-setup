@@ -11,6 +11,7 @@
 # Hook /usr/lib/syncro/gadget-functions $G, from installed app else built-in
 # * sets idVendor, idProduct and product string
 # * creates $G/functions/hid.<role> only, never hid.xfer or ecm.*
+# * report_length <= 512 (1024 B TX FIFO reserved by hid.xfer)
 # With no hook or failed hook, uses hid.xfer (and ECM) only
 set -e
 
@@ -41,6 +42,12 @@ app_functions() {
   "$HOOK" "$G" || return 1
   for f in "$G"/functions/ecm.*; do
     [ ! -e "$f" ] || return 1
+  done
+  # Verify 1024 B TX FIFO is not taken from hid.xfer
+  for f in "$G"/functions/hid.*; do
+    [ "$f" = "$G/functions/hid.xfer" ] && continue
+    n=$(cat "$f/report_length" 2>/dev/null || echo 1024)
+    [ "$n" -le 512 ] || return 1
   done
 }
 
@@ -109,7 +116,7 @@ echo 250 >"$C/MaxPower"
 xfer_function
 os_identity
 if ! app_functions; then
-  echo "$HOOK failed or created a reserved function, no app functions" >&2
+  echo "$HOOK failed: reserved function, report_length > 512, or no app functions" >&2
   remove_functions
   xfer_function
   os_identity

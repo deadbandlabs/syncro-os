@@ -1,0 +1,370 @@
+From 1a2a22b0e16f087724ceec0c3e37a927e0529c0d Mon Sep 17 00:00:00 2001
+From: Austin Shirley <austin@deadband.dev>
+Date: Fri, 9 Oct 2026 00:00:00 -0600
+Subject: [PATCH 1/3] usb: gadget: f_hid: opt-in control SET_REPORT with OUT
+ endpoint
+
+A HID PID force-feedback device (USB HID PID 1.0) needs both an
+interrupt OUT endpoint for high-rate output reports (Set Effect,
+Constant Force, Effect Operation, ...) and control-endpoint SET_REPORT
+for Feature reports. Linux hid-pidff and Windows DirectInput both
+SET_REPORT the Create New Effect feature, then GET_REPORT Block Load to
+learn the allocated effect index.
+
+f_hid only offers one or the other: with an OUT endpoint configured,
+hidg_setup() stalls control SET_REPORT, so pidff's HIDIOCSFEATURE fails
+with EPIPE and no effect is ever created; with no_out_endpoint=1 every
+output report shares a single ep0 buffer, new reports overwrite unread
+ones, and read() cannot tell report type or ID - unusable where a lost
+Effect Operation is a stuck force.
+
+Add a configfs attribute "ctrl_set_report" (default 0) for functions
+with an OUT endpoint. When enabled, control SET_REPORT is accepted and
+each report is queued - tagged with report type and report ID from
+wValue - and dequeued by the new GADGET_HID_READ_SET_REPORT ioctl.
+poll() signals a queued report with EPOLLRDBAND, keeping it distinct
+from interrupt-OUT reports (EPOLLIN) and pending GET_REPORT requests
+(EPOLLPRI).
+
+The queue is a fixed 16-entry ring embedded in struct f_hidg:
+
+- no allocation in the completion (IRQ) path, so no GFP_ATOMIC failure
+  path;
+- a SET_REPORT received while the ring is full is stalled at setup
+  time, giving the host visible backpressure instead of a silent drop;
+- no allocation-site divergence between trees, easing the local carry.
+
+Worth noting for reviewers:
+
+- set_report_pending is written unlocked in setup and read in the
+  completion; safe because ep0 serialises control transfers, so the
+  completion precedes the next setup.
+- The fullness re-check in the completion is unreachable by the same
+  argument; it is kept as a cheap guard.
+- A zero-length data stage queues a zero-length entry (valid per HID).
+- A completion that runs after hidg_disable() is dropped (status != 0
+  when torn down, or a status-0 completion racing the disable), so the
+  ring stays empty until the next set_alt.
+- f_hidg_poll() reads set_report_count without the lock; poll
+  conditions are level-triggered and re-checked.
+
+The default is 0 and the ioctl returns -EOPNOTSUPP when the attribute
+is off, so existing users of either mode see no change. Ignored when
+no_out_endpoint=1, where SET_REPORT is already delivered via read();
+the ioctl then returns -EOPNOTSUPP.
+
+Signed-off-by: Austin Shirley <austin@deadband.dev>
+---
+ .../ABI/testing/configfs-usb-gadget-hid       |  17 +++
+ Documentation/usb/gadget_hid.rst              |  79 ++++++++++++
+ drivers/usb/gadget/function/f_hid.c           | 122 +++++++++++++++++-
+ drivers/usb/gadget/function/u_hid.h           |   1 +
+ include/uapi/linux/usb/g_hid.h                |  21 +++
+ 5 files changed, 238 insertions(+), 2 deletions(-)
+
+diff --git a/Documentation/ABI/testing/configfs-usb-gadget-hid b/Documentation/ABI/testing/configfs-usb-gadget-hid
+index 748705c..40a9203 100644
+--- a/Documentation/ABI/testing/configfs-usb-gadget-hid
++++ b/Documentation/ABI/testing/configfs-usb-gadget-hid
+@@ -13 +13,18 @@ Description:
+ 		=============	============================================
++
++What:		/config/usb-gadget/gadget/functions/hid.name/ctrl_set_report
++Date:		Oct 2026
++KernelVersion:	6.12 (out-of-tree carry; set on upstream submission)
++Description:
++		When set to 1 on a function that has an interrupt OUT
++		endpoint (no_out_endpoint == 0), control-endpoint
++		SET_REPORT requests are accepted and queued for
++		userspace instead of being stalled. Queued reports are
++		dequeued with the GADGET_HID_READ_SET_REPORT ioctl on
++		/dev/hidg<N>, and poll() signals them with EPOLLRDBAND.
++
++		The default is 0: control SET_REPORT is stalled when the
++		OUT endpoint exists, as before. Ignored when
++		no_out_endpoint == 1, where SET_REPORT reports are
++		already delivered through read(); the ioctl then
++		returns -EOPNOTSUPP.
+diff --git a/Documentation/usb/gadget_hid.rst b/Documentation/usb/gadget_hid.rst
+index e623416..cfa30bf 100644
+--- a/Documentation/usb/gadget_hid.rst
++++ b/Documentation/usb/gadget_hid.rst
+@@ -457 +457,80 @@ Sample code::
+   }
++
++
++Control SET_REPORT alongside the OUT endpoint
++=============================================
++
++By default a HID function with an interrupt OUT endpoint (the default)
++stalls control-SET_REPORT requests, because output reports are expected
++on the OUT endpoint. Some devices need both: HID PID force-feedback
++devices (USB HID PID 1.0) receive high-rate output reports on the OUT
++endpoint but use control-SET_REPORT for Feature reports (e.g. Create New
++Effect).
++
++Setting the configfs attribute ``ctrl_set_report`` to 1 on such a
++function makes the driver accept control SET_REPORT and queue each
++report for userspace instead of stalling::
++
++	# echo 1 > /sys/kernel/config/usb_gadget/*/functions/hid.usb0/ctrl_set_report
++
++The default is 0: without the attribute the behaviour is unchanged.
++The attribute is ignored when ``no_out_endpoint`` is 1, where
++SET_REPORT reports are already delivered through read(); the ioctl
++then returns -EOPNOTSUPP.
++
++Queued reports are dequeued with the GADGET_HID_READ_SET_REPORT ioctl,
++which fills a struct usb_hidg_set_report (report type and report ID from
++wValue, plus the data stage). The ioctl never blocks:
++
++- returns 0 and the oldest queued report when the queue is non-empty
++- -EAGAIN when the queue is empty; use poll() to wait
++- -ESHUTDOWN when the function is disabled
++- -EOPNOTSUPP when ``ctrl_set_report`` is 0 or ``no_out_endpoint`` is 1
++
++poll() signals a queued SET_REPORT with EPOLLRDBAND, distinct from
++interrupt-OUT reports (EPOLLIN) and pending GET_REPORT requests
++(EPOLLPRI), so one poll()/epoll loop can service all three. select()
++cannot tell them apart: it reports EPOLLRDBAND as readable, the same as
++EPOLLIN.
++
++The queue holds 16 reports. A SET_REPORT received while the queue is
++full is stalled (the host sees EPIPE), so a stuck userspace consumer
++cannot silently lose reports. The queue is reset when the function is
++disabled.
++
++Ordering with GET_REPORT
++------------------------
++
++PID devices pair Create New Effect (Feature SET_REPORT) with Block Load
++(Feature GET_REPORT): the host SETs, then immediately GETs to learn the
++allocated effect index. The kernel serialises control transfers, so the
++SET is queued with userspace woken before the GET setup arrives, but
++userspace must observe that order:
++
++1. Register the GET-report response once with
++   GADGET_HID_WRITE_GET_REPORT and ``userspace_req = 1``, so every
++   GET_REPORT for that ID waits for userspace instead of returning a
++   cached copy.
++2. In the poll loop, drain all GADGET_HID_READ_SET_REPORT entries
++   (EPOLLRDBAND) before answering a pending GET_REPORT (EPOLLPRI) with
++   a fresh GADGET_HID_WRITE_GET_REPORT. The answer then reflects the
++   SET the host just sent.
++
++Minimal loop::
++
++	struct usb_hidg_set_report srep;
++
++	for (;;) {
++		epoll_wait(epfd, ev, N, -1);
++
++		/* drain SET_REPORTs first */
++		if (ev->events & EPOLLRDBAND)
++			while (ioctl(fd, GADGET_HID_READ_SET_REPORT, &srep) == 0)
++				handle_set_report(&srep);
++
++		/* then answer any pending GET_REPORT */
++		if (ev->events & EPOLLPRI) {
++			update_block_load_answer();
++			ioctl(fd, GADGET_HID_WRITE_GET_REPORT, &answer);
++		}
++	}
+diff --git a/drivers/usb/gadget/function/f_hid.c b/drivers/usb/gadget/function/f_hid.c
+index f593952..2c5ba89 100644
+--- a/drivers/usb/gadget/function/f_hid.c
++++ b/drivers/usb/gadget/function/f_hid.c
+@@ -55,2 +55,5 @@ struct f_hidg_req_list {
+ 
++/* Fixed depth of the control SET_REPORT ring (ctrl_set_report mode) */
++#define HIDG_SET_REPORT_QLEN	16
++
+ struct f_hidg {
+@@ -84,2 +87,19 @@ struct f_hidg {
+ 	unsigned int			set_report_length;
++	/*
++	 * recv report - control set_report alongside the OUT endpoint.
++	 *               ctrl_set_report is only ever set with use_out_ep.
++	 *               Fixed embedded ring: no allocation in the
++	 *               completion (IRQ) path.
++	 */
++	bool				ctrl_set_report;
++	struct usb_hidg_set_report	set_report_q[HIDG_SET_REPORT_QLEN];
++	unsigned int			set_report_head;
++	unsigned int			set_report_count;
++	/*
++	 * wValue of the in-flight control SET_REPORT. Written in setup
++	 * without a lock, read in the completion: safe because ep0
++	 * serialises control transfers, so the completion runs before
++	 * the next setup can overwrite it.
++	 */
++	u16				set_report_pending;
+ 
+@@ -714,2 +734,34 @@ static int f_hidg_get_report(struct file *file, struct usb_hidg_report __user *b
+ 
++static int f_hidg_read_set_report(struct file *file,
++				  struct usb_hidg_set_report __user *buffer)
++{
++	struct f_hidg			*hidg = file->private_data;
++	struct usb_hidg_set_report	report;
++	unsigned long			flags;
++
++	if (!hidg->ctrl_set_report)
++		return -EOPNOTSUPP;
++
++	spin_lock_irqsave(&hidg->read_spinlock, flags);
++	if (hidg->disabled) {
++		spin_unlock_irqrestore(&hidg->read_spinlock, flags);
++		return -ESHUTDOWN;
++	}
++	if (!hidg->set_report_count) {
++		spin_unlock_irqrestore(&hidg->read_spinlock, flags);
++		return -EAGAIN;
++	}
++	report = hidg->set_report_q[hidg->set_report_head];
++	hidg->set_report_head =
++		(hidg->set_report_head + 1) % HIDG_SET_REPORT_QLEN;
++	hidg->set_report_count--;
++	spin_unlock_irqrestore(&hidg->read_spinlock, flags);
++
++	/* the entry is already consumed; matches f_hidg_ssreport_read */
++	if (copy_to_user(buffer, &report, sizeof(report)))
++		return -EFAULT;
++
++	return 0;
++}
++
+ static long f_hidg_ioctl(struct file *file, unsigned int code, unsigned long arg)
+@@ -721,2 +773,5 @@ static long f_hidg_ioctl(struct file *file, unsigned int code, unsigned long arg
+ 		return f_hidg_get_report(file, (struct usb_hidg_report __user *)arg);
++	case GADGET_HID_READ_SET_REPORT:
++		return f_hidg_read_set_report(file,
++				(struct usb_hidg_set_report __user *)arg);
+ 	default:
+@@ -747,2 +802,10 @@ static __poll_t f_hidg_poll(struct file *file, poll_table *wait)
+ 
++	/*
++	 * Control SET_REPORT ring: EPOLLRDBAND keeps it distinct from
++	 * interrupt-OUT (EPOLLIN) and GET_REPORT (EPOLLPRI). Read without
++	 * the lock: poll conditions are level-triggered and re-checked.
++	 */
++	if (hidg->ctrl_set_report && hidg->set_report_count)
++		ret |= EPOLLRDBAND;
++
+ 	if (GET_REPORT_COND)
+@@ -850,2 +913,36 @@ static void hidg_ssreport_complete(struct usb_ep *ep, struct usb_request *req)
+ 
++static void hidg_ctrl_set_report_complete(struct usb_ep *ep,
++					  struct usb_request *req)
++{
++	struct f_hidg *hidg = (struct f_hidg *)req->context;
++	struct usb_hidg_set_report *r;
++	unsigned long flags;
++
++	if (req->status != 0)
++		return;
++
++	spin_lock_irqsave(&hidg->read_spinlock, flags);
++	/*
++	 * Drop if the function was disabled after setup (the ring was reset
++	 * and must stay empty until set_alt). The full check is unreachable:
++	 * setup checked for a free slot.
++	 */
++	if (hidg->disabled ||
++	    hidg->set_report_count == HIDG_SET_REPORT_QLEN) {
++		spin_unlock_irqrestore(&hidg->read_spinlock, flags);
++		return;
++	}
++	r = &hidg->set_report_q[(hidg->set_report_head +
++		hidg->set_report_count) % HIDG_SET_REPORT_QLEN];
++	r->report_type = hidg->set_report_pending >> 8;
++	r->report_id = hidg->set_report_pending & 0xff;
++	/* a zero-length data stage queues a zero-length entry (valid HID) */
++	r->length = min_t(unsigned int, req->actual, MAX_REPORT_LENGTH);
++	memcpy(r->data, req->buf, r->length);
++	hidg->set_report_count++;
++	spin_unlock_irqrestore(&hidg->read_spinlock, flags);
++
++	wake_up(&hidg->read_queue);
++}
++
+ static void hidg_get_report_complete(struct usb_ep *ep, struct usb_request *req)
+@@ -908,4 +1005,19 @@ static int hidg_setup(struct usb_function *f,
+ 		VDBG(cdev, "set_report | wLength=%d\n", ctrl->wLength);
+-		if (hidg->use_out_ep)
+-			goto stall;
++		if (hidg->use_out_ep) {
++			bool full;
++
++			if (!hidg->ctrl_set_report)
++				goto stall;
++			if (length > MAX_REPORT_LENGTH)
++				goto stall;
++			spin_lock_irqsave(&hidg->read_spinlock, flags);
++			full = hidg->set_report_count == HIDG_SET_REPORT_QLEN;
++			spin_unlock_irqrestore(&hidg->read_spinlock, flags);
++			if (full)
++				goto stall;
++			hidg->set_report_pending = value;
++			req->complete = hidg_ctrl_set_report_complete;
++			req->context  = hidg;
++			goto respond;
++		}
+ 		req->complete = hidg_ssreport_complete;
+@@ -1023,2 +1135,4 @@ static void hidg_disable(struct usb_function *f)
+ 	hidg->disabled = true;
++	hidg->set_report_head = 0;
++	hidg->set_report_count = 0;
+ 	spin_unlock_irqrestore(&hidg->read_spinlock, flags);
+@@ -1380,2 +1494,3 @@ F_HID_OPT(protocol, 8, 255);
+ F_HID_OPT(no_out_endpoint, 8, 1);
++F_HID_OPT(ctrl_set_report, 8, 1);
+ F_HID_OPT(report_length, 16, 65535);
+@@ -1479,2 +1594,3 @@ static struct configfs_attribute *hid_attrs[] = {
+ 	&f_hid_opts_attr_no_out_endpoint,
++	&f_hid_opts_attr_ctrl_set_report,
+ 	&f_hid_opts_attr_interface_name,
+@@ -1627,2 +1743,4 @@ static struct usb_function *hidg_alloc(struct usb_function_instance *fi)
+ 	hidg->use_out_ep = !opts->no_out_endpoint;
++	/* no_out_endpoint mode already delivers SET_REPORT through read() */
++	hidg->ctrl_set_report = opts->ctrl_set_report && hidg->use_out_ep;
+ 
+diff --git a/drivers/usb/gadget/function/u_hid.h b/drivers/usb/gadget/function/u_hid.h
+index 2342738..810354d 100644
+--- a/drivers/usb/gadget/function/u_hid.h
++++ b/drivers/usb/gadget/function/u_hid.h
+@@ -23,2 +23,3 @@ struct f_hid_opts {
+ 	unsigned char			no_out_endpoint;
++	unsigned char			ctrl_set_report;
+ 	unsigned short			report_length;
+diff --git a/include/uapi/linux/usb/g_hid.h b/include/uapi/linux/usb/g_hid.h
+index b965092..3d5495a 100644
+--- a/include/uapi/linux/usb/g_hid.h
++++ b/include/uapi/linux/usb/g_hid.h
+@@ -31,2 +31,22 @@ struct usb_hidg_report {
+ 
++/**
++ * struct usb_hidg_set_report - report received via control SET_REPORT
++ * @report_type: wValue high byte (1 = Input, 2 = Output, 3 = Feature)
++ * @report_id: wValue low byte (0 if the device uses no report IDs)
++ * @length: number of valid bytes in @data
++ * @data: data stage as sent by the host (includes the report ID byte
++ *        when report IDs are used, matching GADGET_HID_WRITE_GET_REPORT)
++ * @padding: padding for 32/64 bit compatibility
++ *
++ * Structure returned by the GADGET_HID_READ_SET_REPORT ioctl on /dev/hidg*
++ * when the function's configfs "ctrl_set_report" attribute is enabled.
++ */
++struct usb_hidg_set_report {
++	__u8 report_type;
++	__u8 report_id;
++	__u16 length;
++	__u8 data[MAX_REPORT_LENGTH];
++	__u8 padding[4];
++};
++
+ /* The 'g' code is used by gadgetfs and hid gadget ioctl requests.
+@@ -38,2 +58,3 @@ struct usb_hidg_report {
+ #define GADGET_HID_WRITE_GET_REPORT     _IOW('g', 0x42, struct usb_hidg_report)
++#define GADGET_HID_READ_SET_REPORT      _IOR('g', 0x43, struct usb_hidg_set_report)
+ 
