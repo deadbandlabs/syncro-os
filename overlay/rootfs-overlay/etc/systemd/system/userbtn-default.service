@@ -2,6 +2,8 @@
 # Copyright 2026 Deadband Inc.
 [Unit]
 Description=User button default action
+# In consent: SW3 = keep dev-mode data (syncro-devflag), does not control USB
+ConditionKernelCommandLine=!dbl.consent=1
 After=usb-gadget.service
 
 [Service]

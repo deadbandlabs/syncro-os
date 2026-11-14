@@ -440,6 +440,15 @@
       "https://sources.buildroot.net/markupsafe-3.0.2.tar.gz"
     ]
   },
+  "mbedtls-3.6.7.tar.bz2": {
+    "algo": "sha256",
+    "checksum": "a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6",
+    "uris": [
+      "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2",
+      "https://sources.buildroot.net/dbl-tf-a-mbedtls/mbedtls-3.6.7.tar.bz2",
+      "https://sources.buildroot.net/mbedtls-3.6.7.tar.bz2"
+    ]
+  },
   "meson-1.7.0.tar.gz": {
     "algo": "sha256",
     "checksum": "08efbe84803eed07f863b05092d653a9d348f7038761d900412fddf56deb0284",

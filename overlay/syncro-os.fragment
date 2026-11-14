@@ -10,10 +10,15 @@ BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/lin
 BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/uboot.fragment"
 
 BR2_PACKAGE_DBL_VERIFIED_BOOT=y
+# Dev-mode owner hook
+BR2_PACKAGE_DBL_UBOOT_ENV_WRITEABLE="dev_bootcmd:sw"
 # BR2_PACKAGE_DBL_OTP_WRITE is not set
-# Placeholder certs, see keys/README.md
-BR2_PACKAGE_DBL_RAUC_KEYRING="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/rauc-keyring.pem"
-BR2_PACKAGE_DBL_VERITY_SIG_CERTS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/sysext.crt"
+# DBL release keys (dbl-keytools), see keys/README.md
+# Release builds boot only DBL-signed FITs
+# Re-sign rootfs.img with sign-rootimg.sh before flashing
+BR2_PACKAGE_DBL_FIT_PUBKEYS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-release.crt $(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-release-backup.crt"
+BR2_PACKAGE_DBL_RAUC_KEYRING="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/release-certs.pem"
+BR2_PACKAGE_DBL_VERITY_SIG_CERTS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/release-certs.pem"
 
 # Apps: signed sysext images in a RAUC artifact repo (board/rauc-system.conf)
 BR2_PACKAGE_SYSTEMD_SYSEXT=y
@@ -52,3 +57,5 @@ BR2_PACKAGE_LRZSZ=y
 # GPIO control with gpioset
 BR2_PACKAGE_LIBGPIOD2=y
 BR2_PACKAGE_LIBGPIOD2_TOOLS=y
+# evtest --query reads the user button (gpio-keys owns PI1)
+BR2_PACKAGE_EVTEST=y

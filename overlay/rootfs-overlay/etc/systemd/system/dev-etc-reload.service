@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Reload systemd with dev-mode etc overlay
+DefaultDependencies=no
+ConditionKernelCommandLine=syncro.devmode=1
+After=etc.mount
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/systemctl daemon-reload
+ExecStart=/bin/systemctl --no-block start default.target
+
+[Install]
+WantedBy=sysinit.target

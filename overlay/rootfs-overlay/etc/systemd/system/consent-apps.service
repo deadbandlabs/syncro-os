@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+#
+# In dbl-buildroot consent session /mnt/overlay is not mounted,
+# so the RAUC artifact repo and /etc/extensions/app.raw would use RO rootfs.
+# Empty tmpfs keeps `rauc status` working; sysext ignores apps/app.
+
+[Unit]
+Description=Empty app artifact repo for consent sessions
+ConditionKernelCommandLine=dbl.consent=1
+DefaultDependencies=no
+Before=systemd-sysext.service local-fs.target
+After=systemd-journald.socket
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /mnt/overlay/apps
+ExecStart=/bin/mkdir -p /mnt/overlay/apps/app
+
+[Install]
+WantedBy=sysinit.target

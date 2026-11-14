@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Lock sysext dirs
+DefaultDependencies=no
+RequiresMountsFor=/var/lib
+After=local-fs.target consent-apps.service
+Before=systemd-sysext.service systemd-confext.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/syncro/ext-lock

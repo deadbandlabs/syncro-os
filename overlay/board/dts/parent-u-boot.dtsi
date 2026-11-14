@@ -107,6 +107,12 @@
 
 #endif
 
+/ {
+	aliases {
+		i2c3 = &i2c3;
+	};
+};
+
 /* SD card detect on PD12 */
 &sdmmc1 {
 	cd-gpios = <&gpiod 12 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;

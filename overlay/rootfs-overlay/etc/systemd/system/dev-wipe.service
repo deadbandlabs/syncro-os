@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Clean dev-mode wipe tree
+DefaultDependencies=no
+ConditionKernelCommandLine=!dbl.consent=1
+ConditionPathExists=/mnt/overlay/dev.wipe
+After=mnt-overlay.mount
+Requires=mnt-overlay.mount
+Before=dev-prepare.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/rm -rf /mnt/overlay/dev.wipe
+
+[Install]
+WantedBy=local-fs.target

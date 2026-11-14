@@ -3,12 +3,3 @@
 /*
  * Syncro additions to the OP-TEE DT
  */
-
-#include <dt-bindings/gpio/stm32mp_gpio.h>
-
-/*
- * PA14 = SOM EEPROM write-protect (high = protected, SOM pull-up).
- */
-&gpioa {
-	st,protreg = <TZPROT(14)>;
-};

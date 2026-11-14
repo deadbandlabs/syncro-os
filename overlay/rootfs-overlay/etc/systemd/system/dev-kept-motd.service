@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Dev-mode MOTD
+DefaultDependencies=no
+ConditionKernelCommandLine=syncro.devmode=1
+ConditionPathExists=/mnt/overlay/dev/.kept
+After=etc.mount
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+# Add MOTD in the dev /etc overlay
+ExecStart=/bin/sh -c 'echo "Syncro-OS dev-mode ACTIVE! All user files in /etc and /opt have been restored." >/etc/motd'
+
+[Install]
+WantedBy=sysinit.target

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# NB: SD card is only auto-mounted at boot
+
+[Unit]
+Description=Mount user SD card
+ConditionKernelCommandLine=!dbl.consent=1
+
+[Mount]
+What=/dev/mmcblk0p1
+Where=/mnt/sd
+Type=vfat
+Options=noexec,nosuid,nodev,nofail
+
+[Install]
+WantedBy=local-fs.target

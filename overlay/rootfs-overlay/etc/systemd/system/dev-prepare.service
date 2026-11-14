@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Create dev-mode data dirs
+DefaultDependencies=no
+ConditionKernelCommandLine=syncro.devmode=1
+After=mnt-overlay.mount dev-wipe.service
+Requires=mnt-overlay.mount
+Before=etc.mount opt.mount local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/mkdir -p /mnt/overlay/dev/upper/etc /mnt/overlay/dev/work/etc /mnt/overlay/dev/opt
+
+[Install]
+WantedBy=local-fs.target

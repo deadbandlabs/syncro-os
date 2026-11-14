@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Set machine ID before dev-mode etc overlay
+DefaultDependencies=no
+ConditionKernelCommandLine=syncro.devmode=1
+ConditionPathIsMountPoint=/etc/machine-id
+After=dev-prepare.service
+Before=etc.mount
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'cat /etc/machine-id > /mnt/overlay/dev/upper/etc/machine-id && umount /etc/machine-id'
+
+[Install]
+WantedBy=local-fs.target

@@ -34,8 +34,8 @@ The tree contains only `/usr`:
 
 Signed by two keys
 
-1. The bundle with a RAUC key that chains to `keys/rauc-keyring.pem`
-1. The root hash with the key of `keys/sysext.crt` (kernel trusted keyring)
+1. The bundle with a key in `keys/release-certs.pem` (RAUC keyring)
+1. The root hash with a key in `keys/release-certs.pem` (kernel trusted keyring)
 
 See `keys/README.md`.
 

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=RGB status LED pattern engine
+# Requires /dev/mem: start as early as pid1 can
+DefaultDependencies=no
+# Consent U-Boot uses gpio-leds w/o PWM (TIM1 not running)
+ConditionKernelCommandLine=!dbl.consent=1
+After=systemd-journald.socket
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+ExecStart=/usr/lib/syncro/led-dma-start
+CPUSchedulingPolicy=idle
+RuntimeDirectory=led-dma
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=sysinit.target

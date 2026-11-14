@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Install SSH keys from SD card in dev-mode
+ConditionKernelCommandLine=syncro.devmode=1
+ConditionPathExists=/mnt/sd/authorized_keys
+After=mnt-sd.mount etc.mount
+Before=dropbear.service
+
+[Service]
+Type=oneshot
+# Installed into dev /etc overlay, wiped on removal
+ExecStart=/usr/bin/install -D -m 600 /mnt/sd/authorized_keys /etc/syncro/ssh/authorized_keys
+
+[Install]
+WantedBy=dropbear.service

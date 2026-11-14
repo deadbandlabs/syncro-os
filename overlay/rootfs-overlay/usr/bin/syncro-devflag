@@ -1,0 +1,97 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# syncro-devflag: read or toggle SOM dev-mode
+#
+# Flag is read from EEPROM nvmem cell devflag (parent-linux.dtsi)
+# Writing requires PA14 write-protect low in consent session
+# Data and dev_bootcmd are cleared before the flag is written, ensuring
+# power cuts leave the old flag pointing at empty data
+#
+# USAGE:
+#   syncro-devflag status      print on or off
+#   syncro-devflag on | off    turn dev-mode on or off (consent session only)
+# Hold SW3 (PI1) across a toggle to keep the dev-mode data.
+# /ENDUSAGE
+
+set -eu
+
+usage() {
+  sed -n '/^# \/ENDUSAGE/q; /^# USAGE:/,$s/^# \{0,1\}//p' "$0" >&2
+  exit 2
+}
+
+fail() {
+  echo "syncro-devflag: $*" >&2
+  exit 1
+}
+
+BTN=/dev/input/by-path/platform-gpio-keys-event
+MNT=/run/syncro-devflag
+got=
+dev1=
+
+cleanup() {
+  [ -z "$got" ] || rm -f "$got"
+  [ -z "$dev1" ] || rm -f "$dev1"
+  if [ -d "$MNT" ]; then
+    umount "$MNT" 2>/dev/null || true
+    rmdir "$MNT" 2>/dev/null || true
+  fi
+}
+
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+# Keep: mark dev/ to note on next boot (dev-kept-motd.service)
+# Wipe: rename dev -> dev.wipe (atomic) before deleting
+dev_data() {
+  mkdir -p "$MNT"
+  mount -t ubifs -o noexec,nosuid,nodev ubi0:overlay "$MNT"
+  if [ "$1" = keep ]; then
+    [ ! -d "$MNT/dev" ] || touch "$MNT/dev/.kept"
+  else
+    rm -rf "$MNT/dev.wipe" # leftover from an interrupted wipe, else mv nests
+    if [ -d "$MNT/dev" ]; then
+      mv "$MNT/dev" "$MNT/dev.wipe"
+      sync
+      rm -rf "$MNT/dev.wipe"
+    fi
+  fi
+  umount "$MNT"
+}
+
+[ $# -eq 1 ] || usage
+
+case ${1:-} in
+  status)
+    got=$(mktemp)
+    dev1=$(mktemp)
+    printf DEV1 >"$dev1"
+    dbl-bootid read devflag "$got"
+    if cmp -s "$got" "$dev1"; then echo on; else echo off; fi
+    ;;
+  on | off)
+    grep -q 'dbl\.consent=1' /proc/cmdline || fail "not a consent session"
+    # evtest --query exits 10 if held, 0 if released; error = wipe
+    rc=0
+    evtest --query "$BTN" EV_KEY KEY_PROG1 >/dev/null 2>&1 || rc=$?
+    if [ "$rc" -eq 10 ]; then
+      dev_data keep
+      echo "kept dev-mode data"
+    else
+      dev_data wipe
+    fi
+    fw_setenv dev_bootcmd
+    if [ "$1" = on ]; then
+      dev1=$(mktemp)
+      printf DEV1 >"$dev1"
+      dbl-bootid write devflag "$dev1"
+    else
+      dbl-bootid erase devflag
+    fi
+    ;;
+  *)
+    usage
+    ;;
+esac

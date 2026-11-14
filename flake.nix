@@ -44,6 +44,26 @@
     # resolved by DBL_BR_NIX_ROOTFS_OVERLAYS for the interactive image build
     project
     // {
+      # Release signing (tools/sign-release.sh)
+      devShells = project.devShells // {
+        ${system} = project.devShells.${system} // {
+          sign =
+            let
+              pkgs =
+                (builtins.getFlake (import ./modules/dbl-buildroot/inputs.nix).nixpkgs.url)
+                .legacyPackages.${system};
+            in
+            pkgs.mkShell {
+              name = "syncro-os-sign";
+              packages = [
+                pkgs.openssl
+                pkgs.rauc
+                pkgs.squashfsTools
+                pkgs.systemd
+              ];
+            };
+        };
+      };
       packages = project.packages // {
         ${system} = project.packages.${system} // {
           cogbox-overlay = syncro-cogbox.lib.mkCogboxOverlay {

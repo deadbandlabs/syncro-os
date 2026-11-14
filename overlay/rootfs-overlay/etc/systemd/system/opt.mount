@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Mount dev-mode /opt
+ConditionKernelCommandLine=syncro.devmode=1
+Requires=dev-prepare.service
+RequiresMountsFor=/mnt/overlay
+After=dev-prepare.service
+
+[Mount]
+What=/mnt/overlay/dev/opt
+Where=/opt
+Options=bind,exec,nosuid,nodev
+
+[Install]
+WantedBy=local-fs.target

@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+#
+# Hide /var/lib/extensions and /var/lib/confexts from systemd-sysext/confext
+# These can merge plain directories without a signature check
+# - For stock and consent: empty read-only tmpfs
+# - Dev-mode: use directories under /mnt/overlay/dev
+
+set -eu
+
+for d in extensions confexts; do
+  mkdir -p "/var/lib/$d"
+  if grep -qw syncro.devmode=1 /proc/cmdline; then
+    mkdir -p "/mnt/overlay/dev/$d"
+    mount --bind "/mnt/overlay/dev/$d" "/var/lib/$d"
+  else
+    mount -t tmpfs -o ro,mode=0755,nosuid,nodev,noexec tmpfs "/var/lib/$d"
+  fi
+done
+
+# App must be a RAUC-installed image (/etc/extensions/app.raw)
+app=/mnt/overlay/apps/app
+if [ -d "$app" ] && [ -n "$(ls -A "$app")" ]; then
+  echo "ext-lock: $app is a directory, refusing app merge" >&2
+  exit 1
+fi

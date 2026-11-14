@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# syncro-os debug overlay, merged last for MODE=debug only.
+
+# Debug builds also trust the PUBLIC, INSECURE dbl-buildroot test key
+# (Do not ship a debug FIP!)
+BR2_PACKAGE_DBL_FIT_PUBKEYS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-release.crt $(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-release-backup.crt $(BR2_EXTERNAL_MYD_YF135_PATH)/board/myd-yf135/insecure-test-key/insecure-test-key.crt"
+BR2_PACKAGE_DBL_RAUC_KEYRING="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/debug-certs.pem"
+BR2_PACKAGE_DBL_VERITY_SIG_CERTS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/debug-certs.pem"
+
+# SSH/ECM/getty always on, using dev SSH key
+BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/rootfs-overlay-debug"

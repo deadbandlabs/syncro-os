@@ -10,7 +10,6 @@
  *   SD card detect  PD12 (Note: EVK uses PH4)
  *   USB_MODE_SEL    PF6 low for host, high for peer (100k pulldown)
  *   HUB_EN          PF7 high enables Fe1.1s (100k pulldown)
- *   Qwiic (J9)      I2C3: SCL PH3, SDA PH7
  *   mikroBUS (J8)   SPI1 (SOM side): SCK PC3, SDI PA6, SDO PA3, CS PA4 (gpio)
  *                   ADC1: AIO0 PA2 INP1, AIO1 PA1 INP3
  *                   UART5: RX PB5, TX PB13 (optional FDCAN2)
@@ -65,16 +64,6 @@
 
 /* Syncro pin groups; base SOM groups stay in the included dts */
 &pinctrl {
-	i2c3_pins_syncro: i2c3-syncro-0 {
-		pins {
-			pinmux = <STM32_PINMUX('H', 3, AF4)>, /* I2C3_SCL */
-				 <STM32_PINMUX('H', 7, AF5)>; /* I2C3_SDA */
-			bias-disable;
-			drive-open-drain;
-			slew-rate = <0>;
-		};
-	};
-
 	adc1_pins_syncro: adc1-syncro-0 {
 		pins {
 			pinmux = <STM32_PINMUX('A', 2, ANALOG)>, /* AIO0 INP1 */
@@ -145,28 +134,9 @@
 		"", "", "", "";
 };
 
-&gpioh {
-	gpio-line-names =
-		"", "", "", "I2C_SCL",
-		"", "", "", "I2C_SDA",
-		"", "", "", "",
-		"", "", "", "";
-};
-
 /* SD card detect on PD12 (differs from EVK) */
 &sdmmc1 {
 	cd-gpios = <&gpiod 12 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
-};
-
-/*
- * Qwiic (J9) + mikroBUS SCL/SDA w/ 10k pull-ups on bus side
- * Intended to run at 100 kHz (400 kHz untested)
- */
-&i2c3 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&i2c3_pins_syncro>;
-	clock-frequency = <100000>;
-	status = "okay";
 };
 
 &adc_1 {
@@ -249,4 +219,15 @@
 
 &dma2 {
 	status = "disabled";
+};
+
+/* Dev-mode flag cell: "DEV1" at 0xe0 = on */
+&i2c3 {
+	eeprom@50 {
+		nvmem-layout {
+			devflag@e0 {
+				reg = <0xe0 0x4>;
+			};
+		};
+	};
 };

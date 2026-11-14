@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# Key-only login once /etc/syncro/ssh/authorized_keys exists, else blank root password
+# Keys installed from SD card via dev-sd-keys.service
+
+if [ -f /etc/syncro/ssh/authorized_keys ]; then
+  exec /usr/sbin/dropbear -F -R -D /etc/syncro/ssh -s
+fi
+exec /usr/sbin/dropbear -F -R -B

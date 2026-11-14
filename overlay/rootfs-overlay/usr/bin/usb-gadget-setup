@@ -53,20 +53,14 @@ echo 0xEF >"$G/bDeviceClass" # Miscellaneous
 echo 0x02 >"$G/bDeviceSubClass"
 echo 0x01 >"$G/bDeviceProtocol" # Interface Association Descriptor
 
-# Platform-independent identity set by PID 1 before unit startup
-MACHINE_ID=$(tr -d '\n' </etc/machine-id)
-if [ "${#MACHINE_ID}" -ne 32 ]; then
-  echo "Invalid machine ID length" >&2
-  exit 1
-fi
+# Die-UID machine ID from U-Boot
+MACHINE_ID=$(sed -n 's/.*systemd\.machine_id=\([0-9a-f]*\).*/\1/p' /proc/cmdline)
 case "$MACHINE_ID" in
-  *[!0123456789abcdef]*)
-    echo "Invalid machine ID" >&2
+  deadba7d????????????????????????) ;;
+  *)
+    echo "Die-UID machine ID not set" >&2
     exit 1
     ;;
-  # Missing die-UID prefix means the fuse read failed and the ECM MAC is random
-  deadba7d*) ;;
-  *) echo "warning: machine ID not from die UID; ECM MAC changed" >&2 ;;
 esac
 
 mkdir -p "$G/strings/0x409"
@@ -74,16 +68,22 @@ echo "Deadband Inc." >"$G/strings/0x409/manufacturer"
 echo "Syncro H-Shifter" >"$G/strings/0x409/product"
 echo "SYNCRO-$MACHINE_ID" >"$G/strings/0x409/serialnumber"
 
-# ECM ethernet for SSH
-# TODO: gate behind a dev-mode toggle (e.g. `[ -f /etc/syncro/dev-mode ]`)
-# Derive both MAC suffixes from all machine ID bits
-# 02:db prefix: locally administered, unicast
-H=$(printf '%s' "$MACHINE_ID" | sha256sum | cut -c1-16)
-DEV_MAC=$(printf '%s\n' "$H" | awk '{printf "02:db:%s:%s:%s:%s\n", substr($0, 1, 2), substr($0, 3, 2), substr($0, 5, 2), substr($0, 7, 2)}')
-HOST_MAC=$(printf '%s\n' "$H" | awk '{printf "02:db:%s:%s:%s:%s\n", substr($0, 9, 2), substr($0, 11, 2), substr($0, 13, 2), substr($0, 15, 2)}')
-mkdir -p "$G/functions/ecm.usb0"
-echo "$DEV_MAC" >"$G/functions/ecm.usb0/dev_addr"
-echo "$HOST_MAC" >"$G/functions/ecm.usb0/host_addr"
+# ECM ethernet for SSH, dev-mode or debug build only
+DEVMODE=0
+if grep -qw syncro.devmode=1 /proc/cmdline || [ -e /usr/lib/syncro/dev-services ]; then
+  DEVMODE=1
+fi
+
+if [ "$DEVMODE" = 1 ]; then
+  # Derive both MAC suffixes from all machine ID bits
+  # 02:db prefix: locally administered, unicast
+  H=$(printf '%s' "$MACHINE_ID" | sha256sum | cut -c1-16)
+  DEV_MAC=$(printf '%s\n' "$H" | awk '{printf "02:db:%s:%s:%s:%s\n", substr($0, 1, 2), substr($0, 3, 2), substr($0, 5, 2), substr($0, 7, 2)}')
+  HOST_MAC=$(printf '%s\n' "$H" | awk '{printf "02:db:%s:%s:%s:%s\n", substr($0, 9, 2), substr($0, 11, 2), substr($0, 13, 2), substr($0, 15, 2)}')
+  mkdir -p "$G/functions/ecm.usb0"
+  echo "$DEV_MAC" >"$G/functions/ecm.usb0/dev_addr"
+  echo "$HOST_MAC" >"$G/functions/ecm.usb0/host_addr"
+fi
 
 # HID joystick function
 mkdir -p "$G/functions/hid.usb0"
@@ -157,10 +157,14 @@ echo 250 >"$G/configs/c.1/MaxPower"
 ln -sf "$G/functions/hid.usb0" "$G/configs/c.1/"
 ln -sf "$G/functions/hid.usb1" "$G/configs/c.1/"
 ln -sf "$G/functions/hid.usb2" "$G/configs/c.1/"
-[ -d "$G/functions/ecm.usb0" ] && ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/" # dev only
+if [ "$DEVMODE" = 1 ]; then
+  ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/"
+fi
 # Only 1 UDC on device
 UDC=$(find /sys/class/udc -mindepth 1 -maxdepth 1 -print 2>/dev/null | head -n1)
 [ -n "$UDC" ] && basename "$UDC" >"$G/UDC"
+
+[ "$DEVMODE" = 1 ] || exit 0
 
 # Static IP on the gadget link
 # Host reaches the board at 10.55.0.1 with host on 10.55.0.2/24.

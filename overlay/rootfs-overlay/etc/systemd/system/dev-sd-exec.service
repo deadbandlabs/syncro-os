@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+[Unit]
+Description=Allow exec for SD in dev-mode
+DefaultDependencies=no
+ConditionKernelCommandLine=syncro.devmode=1
+ConditionPathIsMountPoint=/mnt/sd
+After=mnt-sd.mount
+
+[Service]
+Type=oneshot
+ExecStart=/bin/mount -o remount,exec /mnt/sd
+
+[Install]
+WantedBy=mnt-sd.mount

@@ -4,7 +4,7 @@ version = 1
 path = [
   ".envrc",
   ".gitignore",
-  "overlay/rootfs-overlay/.gitignore",
+  "overlay/rootfs-overlay-debug/.gitignore",
   ".pre-commit-config.yaml",
   ".githooks/pre-commit",
   ".githooks/commit-msg",
@@ -21,12 +21,14 @@ SPDX-License-Identifier = "CC0-1.0"
 [[annotations]]
 path = [
   "overlay/syncro-os.fragment",
+  "overlay/syncro-os-debug.fragment",
   "overlay/external.desc",
   "overlay/external.mk",
   "overlay/Config.in",
   "overlay/package/Config.in",
   "overlay/keys/*",
   "overlay/board/README.md",
+  "overlay/board/app-repart.d/*",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Deadband Inc."

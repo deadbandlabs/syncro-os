@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+if grep -qw syncro.devmode=1 /proc/cmdline; then
+  # Dev-mode: amber (U-Boot dev_led)
+  exec /usr/bin/led-dma "blink #c89500 7000 @40"
+fi
+# Stock: dim white
+exec /usr/bin/led-dma "blink #c8c8c8 7000 @40"
