@@ -2,11 +2,11 @@
   "nodes": {
     "dbl-buildroot": {
       "locked": {
-        "lastModified": 1791828948,
-        "narHash": "sha256-q4yhCN2H1PDRJG/FCIW4/MLVCp4FR4lRGXvcWLFbBUM=",
+        "lastModified": 1794280000,
+        "narHash": "sha256-YCw2nD21bbgvZs8HvXIhWqLKCn+wSiFhAT2N0H4ALJc=",
         "owner": "deadbandlabs",
         "repo": "dbl-buildroot",
-        "rev": "f197a3d1c3330bb924616c0d6a67f4244ab00d05",
+        "rev": "f2de642c8b2eae4308f4c3f944873ef241dc0d4e",
         "type": "github"
       },
       "original": {
@@ -18,7 +18,7 @@
     "fenix": {
       "inputs": {
         "nixpkgs": [
-          "syncro-cogbox",
+          "syncro-apps",
           "nixpkgs"
         ],
         "rust-analyzer-src": "rust-analyzer-src"
@@ -55,7 +55,7 @@
     },
     "root": {
       "inputs": {
-        "syncro-cogbox": "syncro-cogbox"
+        "syncro-apps": "syncro-apps"
       }
     },
     "rust-analyzer-src": {
@@ -75,24 +75,24 @@
         "type": "github"
       }
     },
-    "syncro-cogbox": {
+    "syncro-apps": {
       "inputs": {
         "dbl-buildroot": "dbl-buildroot",
         "fenix": "fenix",
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1793330014,
-        "narHash": "sha256-s0eNWrDwiIxo7Y9hzf1OL/TMviV8lBzguDcqEnsyFWA=",
+        "lastModified": 1794618946,
+        "narHash": "sha256-c8WuvEiWKr+YXkTDR8BC/kmyanGzMCZV039l+Aet19I=",
         "ref": "refs/heads/main",
-        "rev": "3ea7a6dbaa00ae39c2e6bd93955d2014164db434",
-        "revCount": 52,
+        "rev": "963ac49027cd96d3a516b6686e1595bce8200576",
+        "revCount": 62,
         "type": "git",
-        "url": "https://git.dbl.sh/deadbandinc/syncro-cogbox"
+        "url": "https://git.dbl.sh/deadbandinc/syncro-apps"
       },
       "original": {
         "type": "git",
-        "url": "https://git.dbl.sh/deadbandinc/syncro-cogbox"
+        "url": "https://git.dbl.sh/deadbandinc/syncro-apps"
       }
     }
   },

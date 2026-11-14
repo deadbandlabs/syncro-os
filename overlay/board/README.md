@@ -1,8 +1,8 @@
 # Apps using signed sysext images via RAUC
 
-The device-side software (cogbox, tierod) is installed as an app on top of the OS image.
-One app is installed at a time; installing another replaces it. The OS ships a built-in
-`cogboxd`/`xferd` that runs whenever no app is merged.
+Device-side software (cogbox, tierod) installed as an app on top of the OS image.
+Only one app is active at time; installing another replaces it.
+The OS ships Syncro `xferd` for device management and a built-in app as a backup/default.
 
 ## Package format
 
@@ -27,19 +27,18 @@ app.raw     signed verity disk image (systemd DDI)
 The tree contains only `/usr`:
 
 - `usr/bin/...` app binaries (libc-only)
-- `usr/lib/extension-release.d/extension-release.app` with `ID=syncro-os` and
-  `SYSEXT_LEVEL` equal to the OS's (`rootfs-overlay/usr/lib/os-release`). A different
-  level is skipped and the built-in app runs.
-- units under `usr/lib/systemd/system/`; no `/etc`, no new `[Install]` enablement
+- `usr/lib/extension-release.d/extension-release.app` with `ID=syncro-os` and OS `SYSEXT_LEVEL`
+- `usr/lib/systemd/system/syncro-app.service`, for running the enabled app
+- `usr/lib/syncro/gadget-functions`, for USB gadget configuration (via `usb-gadget-setup`)
 
-Signed by two keys
+Signed by two keys:
 
 1. The bundle with a key in `keys/release-certs.pem` (RAUC keyring)
 1. The root hash with a key in `keys/release-certs.pem` (kernel trusted keyring)
 
 See `keys/README.md`.
 
-Packaging lives in syncro-cogbox.
+Packaging lives in syncro-apps.
 
 ## Install
 
@@ -50,8 +49,8 @@ RAUC then:
 1. Checks the bundle signature and refuses plain bundles
 1. Copies `app.raw` to `/mnt/overlay/apps/.artifact-app-<sha256>` and flips the
    `/mnt/overlay/apps/app` symlink (artifact repo, `rauc-system.conf`)
-1. Runs `/usr/lib/syncro/app-post-install`, which restarts `systemd-sysext.service`;
-   app units restart with it (`PartOf=systemd-sysext.service`)
+1. Runs `/usr/lib/syncro/app-post-install`, which restarts `systemd-sysext.service`.
+   Alongside, `usb-gadget.service` restarts, seen as a USB replug by the host.
 
 At boot, `systemd-sysext` merges `/etc/extensions/app.raw -> /mnt/overlay/apps/app` into
 `/usr`. The kernel checks the root hash signature (drop-in in

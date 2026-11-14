@@ -4,9 +4,13 @@ DBL_BR_OVERLAY  := overlay
 DBL_BR_FRAGMENT := overlay/syncro-os.fragment
 DBL_BR_FRAGMENT_DEBUG := overlay/syncro-os-debug.fragment
 
-# cogboxd is built by Nix (flake input syncro-cogbox), not Buildroot
+# Built-in app bundled in the image, any name in syncro-apps.lib.apps
+# Keep equal to defaultApp in flake.nix
+APP ?= cogbox
+
+# xferd + built-in app are built by Nix (flake input syncro-apps), not Buildroot
 # Must be set before the include so parent.mk picks it up
-DBL_BR_NIX_ROOTFS_OVERLAYS := cogbox-overlay
+DBL_BR_NIX_ROOTFS_OVERLAYS := $(APP)-overlay
 
 include modules/dbl-buildroot/support/parent.mk
 

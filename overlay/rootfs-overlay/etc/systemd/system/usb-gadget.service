@@ -3,7 +3,8 @@
 [Unit]
 Description=Compose USB ECM ethernet and HID gadget
 DefaultDependencies=no
-After=sys-kernel-config.mount
+After=sys-kernel-config.mount systemd-sysext.service
+PartOf=systemd-sysext.service
 Wants=sys-kernel-config.mount
 Before=sysinit.target
 

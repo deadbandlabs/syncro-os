@@ -10,5 +10,5 @@ grep -q '^\[image\.apps/' "$RAUC_BUNDLE_MOUNT_POINT/manifest.raucm" || exit 0
 # With Combined OS + app bundle, reboot activates both
 grep -q '^\[image\.rootfs\]' "$RAUC_BUNDLE_MOUNT_POINT/manifest.raucm" && exit 0
 
-systemctl reset-failed cogboxd.service xferd.service 2>/dev/null || true
+systemctl reset-failed syncro-app.service xferd.service 2>/dev/null || true
 systemctl restart systemd-sysext.service
