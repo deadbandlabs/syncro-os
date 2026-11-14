@@ -188,6 +188,15 @@
       "https://sources.buildroot.net/dtc-1.7.2.tar.xz"
     ]
   },
+  "evtest-evtest-1.35.tar.gz": {
+    "algo": "sha256",
+    "checksum": "06dfe6b9760b78f3f73aca2120cbcb79339b33e59d5c79a49b4bd5d34844b054",
+    "uris": [
+      "https://gitlab.freedesktop.org/libevdev/evtest/-/archive/evtest-1.35/evtest-evtest-1.35.tar.gz",
+      "https://sources.buildroot.net/evtest/evtest-evtest-1.35.tar.gz",
+      "https://sources.buildroot.net/evtest-evtest-1.35.tar.gz"
+    ]
+  },
   "expat-2.8.4.tar.xz": {
     "algo": "sha256",
     "checksum": "656ae1cc8da3b4ea513bb4e254f33e6243938084c0ec6239da873376b09985a7",
