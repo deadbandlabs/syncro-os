@@ -12,13 +12,28 @@
 # * sets idVendor, idProduct and product string
 # * creates $G/functions/hid.<role> only, never hid.xfer or ecm.*
 # * report_length <= 512 (1024 B TX FIFO reserved by hid.xfer)
+# * deferred=1 on functions whose daemon issues GADGET_HID_ACTIVATE
 # With no hook or failed hook, uses hid.xfer (and ECM) only
+# Deferred gadget stays disconnected until activated
+# usb-gadget-fallback composes OS-only on activation timeout
+#
+# Usage:
+#   usb-gadget-setup [--os-only]
+# --os-only or one-shot $OS_ONLY file skips hook
 set -e
 
 G=/sys/kernel/config/usb_gadget/syncro
 C=$G/configs/c.1
 HOOK=/usr/lib/syncro/gadget-functions
 HID=/run/syncro/hid
+OS_ONLY=/run/syncro/usb-gadget-os-only
+
+skip_hook=0
+[ "$1" != --os-only ] || skip_hook=1
+if [ -e "$OS_ONLY" ]; then
+  rm -f "$OS_ONLY"
+  skip_hook=1
+fi
 
 # Product identity until the hook overrides it
 os_identity() {
@@ -115,7 +130,9 @@ echo 250 >"$C/MaxPower"
 
 xfer_function
 os_identity
-if ! app_functions; then
+if [ "$skip_hook" = 1 ]; then
+  echo "OS-only gadget, $HOOK skipped" >&2
+elif ! app_functions; then
   echo "$HOOK failed: reserved function, report_length > 512, or no app functions" >&2
   remove_functions
   xfer_function
@@ -182,6 +199,7 @@ until [ -z "$UDC" ] || echo "${UDC##*/}" >"$G/UDC"; do
   [ "$n" -lt 5 ] || exit 1
   sleep 1
 done
+[ -z "$UDC" ] || systemctl restart --no-block usb-gadget-fallback.timer
 
 [ "$DEVMODE" = 1 ] || exit 0
 

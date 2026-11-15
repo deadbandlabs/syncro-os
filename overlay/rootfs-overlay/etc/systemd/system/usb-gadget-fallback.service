@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+[Unit]
+Description=USB gadget OS fallback
+After=usb-gadget.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/usb-gadget-fallback

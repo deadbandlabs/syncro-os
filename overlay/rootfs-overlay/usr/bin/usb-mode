@@ -47,6 +47,10 @@ if [ "$sel" != "$old_sel" ]; then
   gpioset -p 50ms -t 0 HUB_EN=0 USB_MODE_SEL=$sel      # flip muxes, settle
 fi
 gpioset -z HUB_EN=$hub USB_MODE_SEL=$sel # hub per mode, hold lines
-[ -z "$udc" ] || echo "$udc" >"$G/UDC"   # rebind gadget
+if [ -n "$udc" ]; then
+  echo "$udc" >"$G/UDC" # rebind gadget
+  # Deferred functions start disconnected again
+  systemctl restart --no-block usb-gadget-fallback.timer
+fi
 
 echo "$1" >"$STATE"

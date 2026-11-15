@@ -1,0 +1,289 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Austin Shirley <austin@deadband.dev>
+Date: Sat, 14 Nov 2026 00:00:00 -0700
+Subject: [PATCH] usb: gadget: f_hid: opt-in deferred activation
+
+A HID function that answers GET_REPORT from userspace (HID PID
+force-feedback: Linux hid-pidff reads PID Pool and Block Load during
+probe) needs userspace ready before the host enumerates. If nothing
+answers, every GET_REPORT waits GET_REPORT_TIMEOUT_MS and the host
+retries, which stalls probing of the whole composite device, including
+its other functions.
+
+Userspace cannot get there first: /dev/hidg<N> only exists after
+hidg_bind(), and writing the UDC attribute connects the gadget
+straight away. The usual workaround is to bind, write "disconnect" to
+the UDC soft_connect attribute, start the daemon, then "connect". The
+pull-up is on between the two writes, so the host can start debouncing
+a device that then disappears, and soft_connect is UDC-wide and stops
+the UDC.
+
+Use the existing bind_deactivated mechanism (as f_uvc and f_obex do):
+
+- new configfs attribute "deferred" (default 0) sets
+  func.bind_deactivated, so usb_add_function() deactivates the gadget
+  before bind and the pull-up stays off;
+- new GADGET_HID_ACTIVATE ioctl calls usb_function_activate(). The
+  gadget connects once every deferred function has activated;
+- new read-only configfs attribute "activated" reports whether the
+  ioctl succeeded in the current bind, for supervisors that fall back
+  when a daemon never becomes ready.
+
+Activation lasts until unbind. Unlike f_uvc, release() does not
+deactivate: a daemon restart must not disconnect the gadget from the
+host. An explicit ioctl, not open(), marks readiness, because userspace
+preloads its GET_REPORT answers after open.
+
+Worth noting for reviewers:
+
+- bind_deactivated is never cleared. configfs unbind does not call
+  usb_remove_function(); it resets cdev->deactivations and
+  gadget->deactivated, then binds the same usb_function again on the
+  next UDC write.
+- After unbind cdev->gadget is NULL, so the ioctl must not reach
+  usb_function_activate(). A per-function mutex serialises the ioctl
+  against bind/unbind and the "bound" flag returns -ESHUTDOWN instead.
+  Lock order is activate_lock -> cdev->lock (dropped before
+  usb_gadget_activate()) -> udc->connect_lock. gadget_unbind_driver()
+  drops connect_lock before driver->unbind, so no reverse edge exists.
+  An activate racing the start of unbind only records "connected"
+  (allow_connect is already false), and the unbind tail resets
+  deactivated.
+- usb_function_activate() drops the deactivation count even when the
+  pull-up fails. The ioctl therefore calls it at most once per bind and
+  returns the stored error afterwards; a retry would hit its WARN_ON.
+- A deferred function that fails to bind leaves the deactivation count
+  raised (usb_add_function() does not undo it), and a failed configfs
+  bind never reaches configfs_composite_unbind(), the only reset. Same
+  for f_uvc and f_obex today.
+
+The default is 0 and the ioctl returns 0 without effect on a function
+that is not deferred, so existing users see no change.
+
+Signed-off-by: Austin Shirley <austin@deadband.dev>
+---
+ .../ABI/testing/configfs-usb-gadget-hid       | 23 +++++
+ Documentation/usb/gadget_hid.rst              | 36 ++++++++
+ drivers/usb/gadget/function/f_hid.c           | 84 +++++++++++++++++++
+ drivers/usb/gadget/function/u_hid.h           |  2 +
+ include/uapi/linux/usb/g_hid.h                |  5 ++
+ 5 files changed, 150 insertions(+)
+
+diff --git a/Documentation/ABI/testing/configfs-usb-gadget-hid b/Documentation/ABI/testing/configfs-usb-gadget-hid
+index 40a9203..86d330c 100644
+--- a/Documentation/ABI/testing/configfs-usb-gadget-hid
++++ b/Documentation/ABI/testing/configfs-usb-gadget-hid
+@@ -30 +30,24 @@ Description:
+ 		returns -EOPNOTSUPP.
++
++What:		/config/usb-gadget/gadget/functions/hid.name/deferred
++Date:		Nov 2026
++KernelVersion:	6.12 (out-of-tree carry; set on upstream submission)
++Description:
++		When set to 1, the function binds deactivated: the gadget
++		stays disconnected (no pull-up) until userspace issues the
++		GADGET_HID_ACTIVATE ioctl on /dev/hidg<N>. With several
++		deferred functions the gadget connects once all of them
++		are activated. Activation lasts until the gadget is
++		unbound; every bind starts deactivated again.
++
++		The default is 0: the gadget connects at bind, as before.
++		Writable only while the function is not linked into a
++		configuration.
++
++What:		/config/usb-gadget/gadget/functions/hid.name/activated
++Date:		Nov 2026
++KernelVersion:	6.12 (out-of-tree carry; set on upstream submission)
++Description:
++		Read-only. 1 once GADGET_HID_ACTIVATE succeeded in the
++		current bind, else 0 (also after a pull-up failure). Reset to 0 at bind and unbind.
++		Always 0 when deferred is 0.
+diff --git a/Documentation/usb/gadget_hid.rst b/Documentation/usb/gadget_hid.rst
+index cfa30bf..fe44089 100644
+--- a/Documentation/usb/gadget_hid.rst
++++ b/Documentation/usb/gadget_hid.rst
+@@ -536 +536,37 @@ Minimal loop::
+ 	}
++
++
++Deferred activation
++===================
++
++A function that answers GET_REPORT from userspace (e.g. HID PID Feature
++reports via GADGET_HID_WRITE_GET_REPORT) needs userspace ready before the
++host enumerates. Otherwise each GET_REPORT waits for the f_hid timeout,
++and host-side retries stall probing of the whole composite device.
++
++/dev/hidg<N> exists only once the gadget is bound, and binding connects
++the gadget straight away. Setting ``deferred`` to 1 before linking the
++function keeps the gadget disconnected after bind::
++
++	# echo 1 > /sys/kernel/config/usb_gadget/*/functions/hid.usb0/deferred
++
++Userspace then opens /dev/hidg<N>, preloads its GET_REPORT answers with
++GADGET_HID_WRITE_GET_REPORT, and connects the gadget with::
++
++	ioctl(fd, GADGET_HID_ACTIVATE);
++
++With several deferred functions the gadget connects once the last one is
++activated. The ioctl takes no argument and returns:
++
++- 0 when the function is activated now, was already activated in this
++  bind, or ``deferred`` is 0
++- -ESHUTDOWN when the function is not bound (e.g. a file descriptor kept
++  open across a gadget unbind)
++- the error from the UDC pull-up otherwise; the gadget stays
++  disconnected until the next bind, and later calls return the same error
++
++Activation lasts until the gadget is unbound. Closing /dev/hidg<N> does
++not deactivate the function, so a daemon restart does not disconnect the
++gadget from the host. This differs from f_uvc, which deactivates on release. Each
++bind starts deactivated again, and the read-only ``activated`` attribute
++reports whether GADGET_HID_ACTIVATE succeeded in the current bind.
+diff --git a/drivers/usb/gadget/function/f_hid.c b/drivers/usb/gadget/function/f_hid.c
+index 160aed1..56ad7ad 100644
+--- a/drivers/usb/gadget/function/f_hid.c
++++ b/drivers/usb/gadget/function/f_hid.c
+@@ -127,2 +127,8 @@ struct f_hidg {
+ 
++	/* GADGET_HID_ACTIVATE vs bind/unbind */
++	struct mutex			activate_lock;
++	bool				bound;
++	bool				activated;	/* activate called this bind */
++	int				activate_ret;
++
+ 	struct device			dev;
+@@ -775,4 +781,38 @@ static int f_hidg_read_set_report(struct file *file,
+ 
++static long f_hidg_activate(struct f_hidg *hidg)
++{
++	struct f_hid_opts *opts = container_of(hidg->func.fi,
++					       struct f_hid_opts, func_inst);
++	long ret = 0;
++
++	mutex_lock(&hidg->activate_lock);
++	/* cdev->gadget is NULL after unbind */
++	if (!hidg->bound) {
++		ret = -ESHUTDOWN;
++		goto unlock;
++	}
++	/*
++	 * Count drops even when pull-up fails
++	 * A second call would hit WARN_ON in usb_function_activate()
++	 */
++	if (hidg->func.bind_deactivated && !hidg->activated) {
++		hidg->activated = true;
++		hidg->activate_ret = usb_function_activate(&hidg->func);
++		if (!hidg->activate_ret) {
++			mutex_lock(&opts->lock);
++			opts->activated = true;
++			mutex_unlock(&opts->lock);
++		}
++	}
++	ret = hidg->activate_ret;
++unlock:
++	mutex_unlock(&hidg->activate_lock);
++
++	return ret;
++}
++
+ static long f_hidg_ioctl(struct file *file, unsigned int code, unsigned long arg)
+ {
++	struct f_hidg *hidg = file->private_data;
++
+ 	switch (code) {
+@@ -785,2 +825,4 @@ static long f_hidg_ioctl(struct file *file, unsigned int code, unsigned long arg
+ 				(struct usb_hidg_set_report __user *)arg);
++	case GADGET_HID_ACTIVATE:
++		return f_hidg_activate(hidg);
+ 	default:
+@@ -1411,2 +1453,11 @@ static int hidg_bind(struct usb_configuration *c, struct usb_function *f)
+ 
++	mutex_lock(&hidg->activate_lock);
++	hidg->bound = true;
++	hidg->activated = false;
++	hidg->activate_ret = 0;
++	mutex_lock(&opts->lock);
++	opts->activated = false;
++	mutex_unlock(&opts->lock);
++	mutex_unlock(&hidg->activate_lock);
++
+ 	return 0;
+@@ -1505,2 +1556,3 @@ F_HID_OPT(no_out_endpoint, 8, 1);
+ F_HID_OPT(ctrl_set_report, 8, 1);
++F_HID_OPT(deferred, 8, 1);
+ F_HID_OPT(report_length, 16, 65535);
+@@ -1600,2 +1652,16 @@ CONFIGFS_ATTR_RO(f_hid_opts_, dev);
+ 
++static ssize_t f_hid_opts_activated_show(struct config_item *item, char *page)
++{
++	struct f_hid_opts *opts = to_f_hid_opts(item);
++	int result;
++
++	mutex_lock(&opts->lock);
++	result = sprintf(page, "%d\n", opts->activated);
++	mutex_unlock(&opts->lock);
++
++	return result;
++}
++
++CONFIGFS_ATTR_RO(f_hid_opts_, activated);
++
+ static struct configfs_attribute *hid_attrs[] = {
+@@ -1605,2 +1671,3 @@ static struct configfs_attribute *hid_attrs[] = {
+ 	&f_hid_opts_attr_ctrl_set_report,
++	&f_hid_opts_attr_deferred,
+ 	&f_hid_opts_attr_interface_name,
+@@ -1609,2 +1676,3 @@ static struct configfs_attribute *hid_attrs[] = {
+ 	&f_hid_opts_attr_dev,
++	&f_hid_opts_attr_activated,
+ 	NULL,
+@@ -1700,2 +1768,12 @@ static void hidg_unbind(struct usb_configuration *c, struct usb_function *f)
+ 	struct f_hidg *hidg = func_to_hidg(f);
++	struct f_hid_opts *opts = container_of(f->fi, struct f_hid_opts,
++					       func_inst);
++
++	mutex_lock(&hidg->activate_lock);
++	hidg->bound = false;
++	hidg->activated = false;
++	mutex_lock(&opts->lock);
++	opts->activated = false;
++	mutex_unlock(&opts->lock);
++	mutex_unlock(&hidg->activate_lock);
+ 
+@@ -1731,2 +1809,3 @@ static struct usb_function *hidg_alloc(struct usb_function_instance *fi)
+ 	INIT_LIST_HEAD(&hidg->report_list);
++	mutex_init(&hidg->activate_lock);
+ 
+@@ -1756,2 +1835,7 @@ static struct usb_function *hidg_alloc(struct usb_function_instance *fi)
+ 	hidg->ctrl_set_report = opts->ctrl_set_report && hidg->use_out_ep;
++	/*
++	 * Never cleared
++	 * configfs rebind reuses this function without usb_remove_function()
++	 */
++	hidg->func.bind_deactivated = opts->deferred;
+ 
+diff --git a/drivers/usb/gadget/function/u_hid.h b/drivers/usb/gadget/function/u_hid.h
+index 810354d..490b14f 100644
+--- a/drivers/usb/gadget/function/u_hid.h
++++ b/drivers/usb/gadget/function/u_hid.h
+@@ -24,2 +24,4 @@ struct f_hid_opts {
+ 	unsigned char			ctrl_set_report;
++	unsigned char			deferred;
++	bool				activated;
+ 	unsigned short			report_length;
+diff --git a/include/uapi/linux/usb/g_hid.h b/include/uapi/linux/usb/g_hid.h
+index 3d5495a..8ef4d35 100644
+--- a/include/uapi/linux/usb/g_hid.h
++++ b/include/uapi/linux/usb/g_hid.h
+@@ -59,2 +59,7 @@ struct usb_hidg_set_report {
+ #define GADGET_HID_READ_SET_REPORT      _IOR('g', 0x43, struct usb_hidg_set_report)
++/*
++ * Allow host to enumerate a function created with configfs deferred=1
++ * Returns 0 when already active or not deferred
++ */
++#define GADGET_HID_ACTIVATE		_IO('g', 0x44)
+ 
+-- 
+2.56.0
+

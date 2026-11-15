@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# Compose OS-only gadget when a deferred app HID function is not activated
+# OS-only gadget connects hid.xfer (and ECM) for recovery
+# Run by usb-gadget-fallback.timer
+set -e
+
+G=/sys/kernel/config/usb_gadget/syncro
+OS_ONLY=/run/syncro/usb-gadget-os-only
+
+# usb-mode unbinds during switch and restarts timer after rebind
+[ -n "$(cat "$G/UDC" 2>/dev/null)" ] || exit 0
+
+for f in "$G"/functions/hid.*; do
+  [ "$(cat "$f/deferred" 2>/dev/null)" = 1 ] || continue
+  [ "$(cat "$f/activated")" = 0 ] || continue
+  echo "${f##*/} not activated, composing OS-only gadget" >&2
+  : >"$OS_ONLY"
+  # Restart propagates to units with Requires=usb-gadget.service
+  systemctl restart --no-block usb-gadget.service
+  exit 0
+done
