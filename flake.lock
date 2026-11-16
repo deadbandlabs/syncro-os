@@ -82,11 +82,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1794717066,
-        "narHash": "sha256-yCcPJPO/1lZwwKmTSpaa7ruTEnpTv9i827Wfs1wtOnM=",
+        "lastModified": 1794803930,
+        "narHash": "sha256-WnKvh1gaKQU6gygz8T7Wt6ctikaymigPppkqEuY5Yks=",
         "ref": "refs/heads/main",
-        "rev": "439c0b261f6c8db1611597bb3aa466112cc4d26f",
-        "revCount": 62,
+        "rev": "e49f6f0e35084febba8f528222d1a8c452fb8321",
+        "revCount": 69,
         "type": "git",
         "url": "https://git.dbl.sh/deadbandinc/syncro-apps"
       },
