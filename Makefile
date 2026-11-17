@@ -14,6 +14,6 @@ DBL_BR_NIX_ROOTFS_OVERLAYS := $(APP)-overlay
 
 include modules/dbl-buildroot/support/parent.mk
 
-# Bare `make` = forward `all` to submodule (interactive shell-mode build).
-# Use `make build` for the hermetic nix-build path.
+# Bare `make` = forward `all` to submodule (interactive shell-mode build)
+# Use `make build` for the hermetic nix-build path
 .DEFAULT_GOAL := all

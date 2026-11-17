@@ -13,10 +13,12 @@
   };
 
   inputs = {
-    # Apps (cogboxd) + xferd: source + build recipe (lib.mkOsOverlay)
+    # Include git submodules (modules/dbl-buildroot) in the flake source
+    self.submodules = true;
+    # Apps (cogboxd) + xferd source + build recipe (lib.mkOsOverlay)
     # Cross-compiled by Nix and dropped into the rootfs as an overlay (see dbl-buildroot #18)
     # For local dev against a working tree:
-    #   nix build '.?submodules=1' --override-input syncro-apps path:../syncro-cogbox
+    #   nix build --override-input syncro-apps path:../syncro-cogbox
     # Update with `nix flake update syncro-apps`
     syncro-apps.url = "git+https://git.dbl.sh/deadbandinc/syncro-apps";
   };
@@ -25,11 +27,15 @@
     { syncro-apps, ... }:
     let
       system = "x86_64-linux";
-      pkgs = import syncro-apps.inputs.nixpkgs { inherit system; };
+      # dbl-buildroot's nixpkgs pin, the one the image build uses. `<app>-overlay`
+      # (make path) then matches the overlay derivation inside the nix image
+      pkgs =
+        (builtins.getFlake (import ./modules/dbl-buildroot/inputs.nix).nixpkgs.url)
+        .legacyPackages.${system};
 
       # Built-in app, runs until an app sysext is installed
       # Any syncro-apps.lib.apps name, image-<app> / <app>-overlay below
-      # Note: Debug CI uses Makefile APP, keep these in sync
+      # Debug CI takes APP from the Makefile, keep both in sync
       defaultApp = "cogbox";
 
       mkOs =
@@ -39,6 +45,8 @@
           board = "myd-yf135";
           extraExternalSrcs = [ ./overlay ];
           configFragment = ./overlay/syncro-os.fragment;
+          # Debug-only additions, used by `make debug` and `nix build .#debug`
+          configFragmentDebug = ./overlay/syncro-os-debug.fragment;
           # Project-local lock covering overlay-selected packages (e.g. sdl2)
           # Regenerate with `make nix-lock`
           lockfile = ./buildroot.lock;
@@ -70,21 +78,15 @@
       # Release signing (tools/sign-release.sh)
       devShells = project.devShells // {
         ${system} = project.devShells.${system} // {
-          sign =
-            let
-              pkgs =
-                (builtins.getFlake (import ./modules/dbl-buildroot/inputs.nix).nixpkgs.url)
-                .legacyPackages.${system};
-            in
-            pkgs.mkShell {
-              name = "syncro-os-sign";
-              packages = [
-                pkgs.openssl
-                pkgs.rauc
-                pkgs.squashfsTools
-                pkgs.systemd
-              ];
-            };
+          sign = pkgs.mkShell {
+            name = "syncro-os-sign";
+            packages = [
+              pkgs.openssl
+              pkgs.rauc
+              pkgs.squashfsTools
+              pkgs.systemd
+            ];
+          };
         };
       };
       packages = project.packages // {

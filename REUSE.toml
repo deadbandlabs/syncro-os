@@ -4,7 +4,7 @@ version = 1
 path = [
   ".envrc",
   ".gitignore",
-  "overlay/rootfs-overlay-debug/.gitignore",
+  "overlay/rootfs-overlay-debug/root/.ssh/authorized_keys",
   ".pre-commit-config.yaml",
   ".githooks/pre-commit",
   ".githooks/commit-msg",
