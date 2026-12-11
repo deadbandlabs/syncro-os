@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+config BR2_PACKAGE_SYNCRO_PRESENCE_TEST
+	bool "syncro-presence-test"
+	depends on BR2_PACKAGE_DBL_TEE
+	select BR2_PACKAGE_OPTEE_CLIENT
+	help
+	  Debug-only bench test of the OP-TEE user presence PTA (SW3):
+	  presence-test CLI + syncro_presence_test TA. TA dir must
+	  also be listed in BR2_PACKAGE_DBL_TEE_EXTRA_TA_DIRS.

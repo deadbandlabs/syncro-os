@@ -42,7 +42,7 @@
         app:
         (import ./modules/dbl-buildroot/lib.nix).mkProject {
           name = "syncro-os";
-          board = "myd-yf135";
+          board = "myc-yf135";
           extraExternalSrcs = [ ./overlay ];
           configFragment = ./overlay/syncro-os.fragment;
           # Debug-only additions, used by `make debug` and `nix build .#debug`

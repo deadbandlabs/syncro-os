@@ -2,8 +2,8 @@
 # Copyright 2026 Deadband Inc.
 # syncro-os kernel kconfig fragment (release+debug).
 # Enabled in overlay/syncro-os.fragment via BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES.
-# Merged with modules/dbl-buildroot/board/myd-yf135/linux.config by
-# buildroot's merge_config.sh; debug builds also stack linux-debug.fragment
+# Merged with modules/dbl-buildroot/board/myc-yf135/linux.config
+# by buildroot's merge_config.sh, debug builds add linux-debug.fragment
 #
 # Workflow for adding/changing options:
 #   Modify options, save as default .config

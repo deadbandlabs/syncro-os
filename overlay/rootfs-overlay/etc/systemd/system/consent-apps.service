@@ -15,7 +15,8 @@ After=systemd-journald.socket
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /mnt/overlay/apps
+# tmpfs over whole /mnt/overlay (unmounted in consent, RO rootfs lacks apps/)
+ExecStart=/bin/mount -t tmpfs -o mode=0755,nosuid,nodev,noexec tmpfs /mnt/overlay
 ExecStart=/bin/mkdir -p /mnt/overlay/apps/app
 
 [Install]

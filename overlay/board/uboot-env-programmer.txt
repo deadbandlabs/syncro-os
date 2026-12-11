@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+#
+# Syncro SOM bring-up, programmer FIP only (external.mk)
+# Appended after dbl-buildroot's env
+# service_pre runs before stm32prog (uboot-env-consent.txt)
+#
+# A new SOMs has OTP word 9 blank. If found, this programs the required SPI-NAND
+# geometry read by TF-A:
+# * 0x80424000 = MT29F2G01ABAGDWB:
+# * 2K page, 64 pages/block, 2048 blocks, on-die ECC, 2 planes
+# With the fuse unset, U-boot autodetect allows correct programming via stm32prog
+nand_otp_word=0x80424000
+fuse_nand_otp=if fuse cmp 0 9 0x0; then echo "NAND OTP: blank, programming ${nand_otp_word}"; fuse prog -y 0 9 ${nand_otp_word}; elif fuse cmp 0 9 ${nand_otp_word}; then echo "NAND OTP: already programmed"; else echo "NAND OTP: unexpected value, refusing to program"; fi
+service_pre=run fuse_nand_otp

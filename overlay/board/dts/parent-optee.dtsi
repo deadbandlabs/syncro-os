@@ -3,3 +3,20 @@
 /*
  * Syncro additions to the OP-TEE DT
  */
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/gpio/stm32mp_gpio.h>
+
+/ {
+	/*
+	 * SW3 user button (PI1, active low), Linux gpio-keys (parent-linux.dtsi)
+	 * Set non-secure while idle, secure while a user presence request is armed.
+	 */
+	user-presence {
+		compatible = "optee,user-presence-gpio";
+		gpios = <&gpioi 1 (GPIO_ACTIVE_LOW | GPIO_STM32_NSEC)>;
+		access-controllers = <&gpioi TZPROT(1)>,
+				     <&gpioi (TZPROT(1) | GPIO_STM32_NSEC)>;
+		access-controllers-names = "armed", "idle";
+	};
+};

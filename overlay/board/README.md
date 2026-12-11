@@ -10,7 +10,7 @@ An app is a RAUC bundle with one artifact image:
 
 ```
 manifest.raucm
-  [update]  compatible=myd-yf135  version=<app version>
+  [update]  compatible=syncro  version=<app version>
   [bundle]  format=verity
   [image.apps/app]  filename=app.raw
 app.raw     signed verity disk image (systemd DDI)
@@ -60,6 +60,10 @@ built-in app runs.
 
 Older app versions install freely (rollback allowed). OS bundles refuse a downgrade unless
 `DBL_ALLOW_DOWNGRADE=1` is set; OS updates do not update the current app.
+
+RAUC `pre-install` (dbl-buildroot) checks the boot mode before installing. A consent session
+(factory rootfs, RAM `/var`, empty `/mnt/overlay`) installs fsbl and fip bundles only;
+a stock boot installs everything except fsbl bundles.
 
 ## Known issues and workarounds
 

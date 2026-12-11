@@ -5,26 +5,35 @@
 # Sign a release build with the DBL keys (HSM IDs, overlay/keys/README.md), or a
 # debug build with the dbl-buildroot insecure test keys (--insecure-test-keys)
 #
-# Usage (nix develop .#sign):
+# Run in nix develop .#sign
+#
+# USAGE:
 #   tools/sign-release.sh [--insecure-test-keys] images [--build DIR] OUT_DIR
 #     Copies DIR/images (default output/release) to OUT_DIR, then signs:
 #       rootfs.img FIT                      key 01 (rebuilds rootfs.ubi)
-#       fip.bin                             key 03
-#       fip-consent.bin, fip-programmer.bin key 04
+#       manifest.blob                       key 03 (hashes of FSBL, fip.bin,
+#                                           fip-programmer.bin)
+#     FIP certificates remain test-key signed until each unit's unitkey TA
+#     re-signs them for this manifest (dbl-provision install-fip, sign)
 #     Writes OUT_DIR/SIGNED and OUT_DIR/SHA256SUMS
 #   tools/sign-release.sh [--insecure-test-keys] bundle --contents LIST --version V
 #       [--images DIR] [--app-tree DIR] OUT.raucb
-#     LIST: comma-separated rootfs, fip, app (e.g. rootfs,fip)
-#       rootfs, fip: from an OUT_DIR made by `images`, given with --images
+#     LIST: comma-separated rootfs, fip, fsbl, app (e.g. rootfs,fip)
+#       rootfs, fip, fsbl: from an OUT_DIR made by `images`, given with --images
+#         (fip, fsbl also bundle manifest.blob)
+#       fsbl: installs in a consent session only (dbl-provision update-fsbl),
+#         not with rootfs or app
 #       app: sysext image built from --app-tree (usr/ only, overlay/board/README.md)
 #     Bundle and app image signed with key 01
+# /ENDUSAGE
 set -euo pipefail
 
 TOP=$(cd "$(dirname "$0")/.." && pwd)
 KEYS=$TOP/overlay/keys
-TESTKEYS=$TOP/modules/dbl-buildroot/board/myd-yf135/insecure-test-key
-BOARD=$TOP/modules/dbl-buildroot/board/myd-yf135
-COMPATIBLE=myd-yf135
+TESTKEYS=$TOP/modules/dbl-buildroot/board/myc-yf135/insecure-test-key
+BOARD=$TOP/modules/dbl-buildroot/board/myc-yf135
+DBL_VB=$TOP/modules/dbl-buildroot/support/verified-boot
+COMPATIBLE=syncro
 
 die() {
   echo "sign-release: $*" >&2
@@ -32,8 +41,8 @@ die() {
 }
 
 usage() {
-  sed -n '8,20s/^# \{0,1\}//p' "$0" >&2
-  exit 1
+  sed -n '/^# \/ENDUSAGE/q; /^# USAGE:/,$s/^# \{0,1\}//p' "$0" >&2
+  exit 2
 }
 
 test_keys=0
@@ -51,8 +60,9 @@ if [ "$test_keys" = 1 ]; then
   RELEASE_CRT=$TESTKEYS/insecure-test-key.crt
   KEY_SOURCE='file'
   KEYRING=$TESTKEYS/insecure-test-key.crt
-  STOCK_KEY=$TESTKEYS/insecure-tbb-key.pem
-  CONSENT_KEY=$STOCK_KEY
+  MANIFEST_KEY=$TESTKEYS/insecure-test-key.key
+  MANIFEST_ENGINE=
+  MANIFEST_CRT=$TESTKEYS/insecure-test-key.crt
   unset OPENSSL_CONF
 else
   # mkimage appends ;object=<key name> to the key dir URI
@@ -63,10 +73,9 @@ else
   RELEASE_CRT=$KEYS/dbl-release.crt
   KEY_SOURCE=engine:pkcs11
   KEYRING=$KEYS/release-certs.pem
-  STOCK_KEY='pkcs11:token=Pico-HSM;id=%03;type=private'
-  STOCK_PUB=$KEYS/dbl-tbb-stock.pub.pem
-  CONSENT_KEY='pkcs11:token=Pico-HSM;id=%04;type=private'
-  CONSENT_PUB=$KEYS/dbl-tbb-consent.pub.pem
+  MANIFEST_KEY='pkcs11:token=Pico-HSM;id=%03;type=private'
+  MANIFEST_ENGINE=pkcs11
+  MANIFEST_CRT=$KEYS/dbl-manifest.crt
   export OPENSSL_CONF=${OPENSSL_CONF:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/dbl-hsm-unlock/openssl-pkcs11.cnf}
   [ -f "$OPENSSL_CONF" ] || die "HSM not unlocked ($OPENSSL_CONF missing)"
   # RAUC loads the PKCS#11 module itself
@@ -92,9 +101,8 @@ hsm_key_is() {
 check_hsm() {
   [ "$test_keys" = 1 ] && return
   hsm_key_is 01 "$RELEASE_CRT"
-  [ "${1:-}" = fip ] || return 0
-  hsm_key_is 03 "$STOCK_PUB"
-  hsm_key_is 04 "$CONSENT_PUB"
+  [ "${1:-}" = manifest ] || return 0
+  hsm_key_is 03 "$MANIFEST_CRT"
 }
 
 # Value of a Buildroot .config string option
@@ -106,8 +114,8 @@ build_path() {
   local uboot tfa=$build/build/arm-trusted-firmware-custom/tools
   uboot=$(echo "$build"/build/uboot-[0-9]*)
   [ -d "$uboot/tools" ] || die "no U-Boot build tree in $build/build"
-  PATH=$uboot/tools:$tfa/cert_create:$tfa/fiptool:$build/host/bin:$build/host/sbin:$PATH
-  for t in mkimage fit_check_sign dumpimage fdtput fdtget ubinize cert_create fiptool openssl; do
+  PATH=$uboot/tools:$tfa/fiptool:$build/host/bin:$build/host/sbin:$PATH
+  for t in mkimage fit_check_sign dumpimage fdtput fdtget ubinize fiptool openssl python3; do
     command -v "$t" >/dev/null || die "$t not found in $build"
   done
 }
@@ -122,12 +130,15 @@ cmd_images() {
     shift 2
   done
   [ $# -eq 1 ] || usage
-  local out=$1
+  local out=$1 work
+  work=$(mktemp -d)
+  # shellcheck disable=SC2064
+  trap "rm -rf '$work'" EXIT
   [ -f "$build/.config" ] || die "$build is not a Buildroot output dir"
   [ -e "$out" ] && die "$out exists, pick a new OUT_DIR"
   build=$(cd "$build" && pwd)
   build_path
-  check_hsm fip
+  check_hsm manifest
 
   # NB: never sign debug artifacts with release keys
   local keys
@@ -165,18 +176,18 @@ cmd_images() {
     $(br_opt BR2_TARGET_ROOTFS_UBI_OPTS) "$out/.ubinize.cfg"
   rm "$out/.ubinize.cfg"
 
-  # 3. FIPs: stock key for NAND, consent key for the USB-only FIPs
-  local pub
-  pub=$(mktemp)
-  trap 'rm -f "$pub"' RETURN
-  if [ "$test_keys" = 1 ]; then
-    openssl pkey -in "$STOCK_KEY" -pubout -out "$pub"
-    STOCK_PUB=$pub CONSENT_PUB=$pub
-  fi
-  "$BOARD/sign-fip.sh" -p "$STOCK_PUB" "$out/fip.bin" "$STOCK_KEY"
-  for f in fip-consent.bin fip-programmer.bin; do
-    [ -f "$out/$f" ] && "$BOARD/sign-fip.sh" -p "$CONSENT_PUB" "$out/$f" "$CONSENT_KEY"
-  done
+  # 3. Release manifest of image hashes (support/verified-boot/dbl_manifest.py)
+  # gating unit TA signing of TF-A certificates
+  local bl2
+  bl2=$(find "$out" -maxdepth 1 -name 'tf-a-*-tf-a.stm32' -print -quit)
+  [ -n "$bl2" ] || die "no tf-a-*-tf-a.stm32 in $out"
+  "$DBL_VB/dbl_manifest.py" make --bl2 "$bl2" --fip "$out/fip.bin" \
+    --service-fip "$out/fip-programmer.bin" --release-id "$(basename "$out")" \
+    -o "$work/manifest.bin"
+  "$DBL_VB/dbl_manifest.py" sign "$work/manifest.bin" -k "$MANIFEST_KEY" \
+    ${MANIFEST_ENGINE:+-N "$MANIFEST_ENGINE"} -o "$out/manifest.blob"
+  "$DBL_VB/dbl_manifest.py" verify "$out/manifest.blob" --cert "$MANIFEST_CRT" >/dev/null ||
+    die "manifest does not verify with $MANIFEST_CRT"
 
   echo "$SIGNED_WITH" >"$out/SIGNED"
   local sums
@@ -205,15 +216,19 @@ cmd_bundle() {
   done
   check_hsm
 
-  local want_rootfs=0 want_fip=0 want_app=0 c
+  local want_rootfs=0 want_fip=0 want_fsbl=0 want_app=0 c
   for c in ${contents//,/ }; do
     case $c in
       rootfs) want_rootfs=1 ;;
       fip) want_fip=1 ;;
+      fsbl) want_fsbl=1 ;;
       app) want_app=1 ;;
       *) die "unknown bundle content $c" ;;
     esac
   done
+  # Consent session vs stock boot (rauc pre-install)
+  [ "$want_fsbl" = 0 ] || [ $((want_rootfs + want_app)) = 0 ] ||
+    die "fsbl installs in a consent session, rootfs and app in a stock boot: separate bundles"
 
   local work
   work=$(mktemp -d)
@@ -224,8 +239,8 @@ cmd_bundle() {
     printf '[update]\ncompatible=%s\nversion=%s\n\n[bundle]\nformat=verity\n' "$COMPATIBLE" "$version"
   } >"$work/bundle/manifest.raucm"
 
-  if [ $((want_rootfs + want_fip)) -gt 0 ]; then
-    [ -n "$images" ] || die "--images required for rootfs/fip"
+  if [ $((want_rootfs + want_fip + want_fsbl)) -gt 0 ]; then
+    [ -n "$images" ] || die "--images required for rootfs/fip/fsbl"
     [ "$(cat "$images/SIGNED" 2>/dev/null)" = "$SIGNED_WITH" ] ||
       die "$images is not an images dir signed with $SIGNED_WITH"
     (cd "$images" && sha256sum --quiet -c SHA256SUMS) || die "$images does not match its SHA256SUMS"
@@ -234,13 +249,27 @@ cmd_bundle() {
     cp "$images/rootfs.img" "$work/bundle/rootfs.img"
     printf '\n[image.rootfs]\nfilename=rootfs.img\n' >>"$work/bundle/manifest.raucm"
   fi
-  if [ "$want_fip" = 1 ]; then
-    # Keeps the unit's TF-A root certificates (dbl-buildroot rauc/fip-install)
-    cp "$images/fip.bin" "$work/bundle/fip.img"
-    printf '#!/bin/sh\nexec /usr/lib/rauc/fip-install "$@"\n' >"$work/bundle/hook.sh"
+  if [ $((want_fip + want_fsbl)) -gt 0 ]; then
+    # Unit TA signs for this manifest: FIP certificates (install-fip), BL2 (update-fsbl)
+    cp "$images/manifest.blob" "$work/bundle/manifest.blob"
+    # shellcheck disable=SC2016 # expanded by hook.sh on the unit
+    printf '%s\n' '#!/bin/sh' '[ "$1" = slot-install ] || exit 0' \
+      'case $RAUC_SLOT_CLASS in bootloader) op=install-fip ;; fsbl) op=update-fsbl ;; *) exit 1 ;; esac' \
+      'exec dbl-provision "$op" "$RAUC_IMAGE_NAME" "$RAUC_BUNDLE_MOUNT_POINT/manifest.blob"' \
+      >"$work/bundle/hook.sh"
     chmod 755 "$work/bundle/hook.sh"
-    printf '\n[hooks]\nfilename=hook.sh\n\n[image.bootloader]\nfilename=fip.img\nhooks=install\n' \
-      >>"$work/bundle/manifest.raucm"
+    printf '\n[hooks]\nfilename=hook.sh\n' >>"$work/bundle/manifest.raucm"
+  fi
+  if [ "$want_fsbl" = 1 ]; then
+    local bl2
+    bl2=$(find "$images" -maxdepth 1 -name 'tf-a-*-tf-a.stm32' -print -quit)
+    [ -n "$bl2" ] || die "no tf-a-*-tf-a.stm32 in $images"
+    cp "$bl2" "$work/bundle/fsbl.img"
+    printf '\n[image.fsbl]\nfilename=fsbl.img\nhooks=install\n' >>"$work/bundle/manifest.raucm"
+  fi
+  if [ "$want_fip" = 1 ]; then
+    cp "$images/fip.bin" "$work/bundle/fip.img"
+    printf '\n[image.bootloader]\nfilename=fip.img\nhooks=install\n' >>"$work/bundle/manifest.raucm"
   fi
   if [ "$want_app" = 1 ]; then
     [ -n "$app_tree" ] || die "--app-tree required for app"

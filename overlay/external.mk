@@ -3,3 +3,19 @@
 # syncro-os overlay external makefile.
 # Add LINUX_POST_PATCH_HOOKS, custom packages, etc. here.
 include $(sort $(wildcard $(BR2_EXTERNAL_SYNCRO_OS_PATH)/package/*/*.mk))
+
+# SW3 user presence PTA (node in board/dts/parent-optee.dtsi)
+OPTEE_OS_MAKE_OPTS += CFG_USER_PRESENCE_PTA=y
+
+# OP-TEE default is y. No secure storage user (SSK/RPMB only affected, unit keys
+# are HUK_SUBKEY_UNIQUE_TA), /mnt/tee unused
+OPTEE_OS_MAKE_OPTS += CFG_CORE_HUK_SUBKEY_COMPAT=n
+
+# Programmer FIP with NAND OTP bring-up
+# Runs after dbl-buildroot's UBOOT_DBL_MP13X_DEFAULT_ENV and appends
+ifeq ($(BR2_PACKAGE_DBL_SERVICE),y)
+define UBOOT_SYNCRO_OS_PROGRAMMER_ENV
+	cat $(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/uboot-env-programmer.txt >> $(@D)/dbl-default-env.txt
+endef
+UBOOT_PRE_BUILD_HOOKS += UBOOT_SYNCRO_OS_PROGRAMMER_ENV
+endif

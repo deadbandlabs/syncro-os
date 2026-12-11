@@ -21,8 +21,7 @@
 
 / {
 	model = "DBL Syncro";
-	compatible = "dbl,syncro", "myir,stm32mp135d-myd-yf135",
-		     "st,stm32mp135";
+	compatible = "dbl,syncro", "myir,myc-yf135", "st,stm32mp135";
 
 	aliases {
 		serial1 = &uart5;

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Deadband Inc.
 # syncro-os defconfig overlay.
-# Merged over the base MYD-YF135 defconfig at build time.
+# Merged over base MYC-YF135 defconfig at build time
 # Add BR2_PACKAGE_* and other options here.
 
 BR2_TARGET_GENERIC_HOSTNAME="syncro-os"
@@ -10,6 +10,10 @@ BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/lin
 BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/uboot.fragment"
 
 BR2_PACKAGE_DBL_VERIFIED_BOOT=y
+# Syncro SOM uses MYC-YF135F
+# Use `make SOC=135d` builds for rev1 135D units
+BR2_PACKAGE_DBL_SOC_STM32MP135F=y
+# BR2_PACKAGE_DBL_SOC_STM32MP135D is not set
 # Dev-mode owner hook
 BR2_PACKAGE_DBL_UBOOT_ENV_WRITEABLE="dev_bootcmd:sw"
 # BR2_PACKAGE_DBL_OTP_WRITE is not set
@@ -19,6 +23,10 @@ BR2_PACKAGE_DBL_UBOOT_ENV_WRITEABLE="dev_bootcmd:sw"
 BR2_PACKAGE_DBL_FIT_PUBKEYS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-release.crt $(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-release-backup.crt"
 BR2_PACKAGE_DBL_RAUC_KEYRING="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/release-certs.pem"
 BR2_PACKAGE_DBL_VERITY_SIG_CERTS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/release-certs.pem"
+# unitkey TA signs TF-A certificates only for manifests signed by HSM slot 03
+BR2_PACKAGE_DBL_MANIFEST_PUBKEYS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-manifest.crt"
+# Unit builds its consent loader (dbl-provision loader), no release download
+BR2_PACKAGE_DBL_SERVICE_FIP_IN_ROOTFS=y
 
 # Apps: signed sysext images in a RAUC artifact repo (board/rauc-system.conf)
 BR2_PACKAGE_SYSTEMD_SYSEXT=y
@@ -31,7 +39,7 @@ BR2_PACKAGE_CRYPTSETUP=y
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/rootfs-overlay"
 
 # Stack syncro-os package patches alongside the base board patches
-BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_MYD_YF135_PATH)/board/myd-yf135/patches $(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/patches"
+BR2_GLOBAL_PATCH_DIR="$(BR2_EXTERNAL_DBL_MP13X_PATH)/board/myc-yf135/patches $(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/patches"
 
 # Headless config: no DNS from-board, NTP (no RTC), no VT
 BR2_PACKAGE_SYSTEMD_RESOLVED=n
