@@ -12,7 +12,7 @@ set -e
 
 DEV=${1:-/dev/input/by-path/platform-gpio-keys-event}
 HOLD=/run/userbtn/hold.d
-CTL=/run/led-dma/ctl
+CTL=/run/led-dma/status
 LED_COLOR='#c8c8c8' # match boot default
 LED_MS=7000
 LED_RAMP='@40'

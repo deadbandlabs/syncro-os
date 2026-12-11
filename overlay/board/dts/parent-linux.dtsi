@@ -6,6 +6,7 @@
  * Pin assignments:
  *
  *   RGB status LED  PE13 TIM1_CH3 (R), PE9 TIM1_CH1 (G), PA9 TIM1_CH2 (B)
+ *   Accent LEDs     PB1 TIM8_CH3N (R), PA7 TIM8_CH1N (G), PB0 TIM8_CH2N (B)
  *   User button     PI1, active low (gpio-keys)
  *   SD card detect  PD12 (Note: EVK uses PH4)
  *   USB_MODE_SEL    PF6 low for host, high for peer (100k pulldown)
@@ -41,7 +42,8 @@
 	};
 
 	/*
-	 * RGB status LED pattern table for led-dma (syncro-led)
+	 * RGB LED pattern tables for led-dma (syncro-led):
+	 * Status in the lower half, accent in the upper half
 	 * Must match BUF_BASE/BUF_SIZE in led-dma.c
 	 */
 	reserved-memory {
@@ -94,6 +96,22 @@
 		pins2 {
 			pinmux = <STM32_PINMUX('B', 5, AF11)>; /* UART5_RX */
 			bias-disable;
+		};
+	};
+
+	/*
+	 * Accent RGB LEDs D16-D18, common anode, active-low sink.
+	 * TIM8 complementary outputs only (no plain TIM8 pads available)
+	 * led-dma enables TIM8 on the first accent command, Hi-Z on boot
+	 */
+	pwm8_pins_syncro: pwm8-syncro-0 {
+		pins {
+			pinmux = <STM32_PINMUX('A', 7, AF3)>, /* TIM8_CH1N LED2 G */
+				 <STM32_PINMUX('B', 0, AF3)>, /* TIM8_CH2N LED2 B */
+				 <STM32_PINMUX('B', 1, AF3)>; /* TIM8_CH3N LED2 R */
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
 		};
 	};
 
@@ -208,6 +226,18 @@
 	pwm1: pwm {
 		status = "okay";
 	};
+};
+
+/*
+ * Accent RGB LED PWM on TIM8 (G CH1N, B CH2N, R CH3N), driven by led-dma
+ * led-dma enables RCC_TIM8EN and programs the timer itself
+ */
+&timers8 {
+	/delete-property/ dmas;
+	/delete-property/ dma-names;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm8_pins_syncro>;
+	status = "okay";
 };
 
 /* DMA2 + DMAMUX1 channels 8-15 are left to led-dma (syncro-led) */

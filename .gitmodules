@@ -3,4 +3,4 @@
 	url = https://github.com/deadbandlabs/dbl-buildroot.git
 [submodule "overlay/external/syncro-led"]
 	path = overlay/external/syncro-led
-	url = https://git.dbl.sh/deadbandinc/syncro-led.git
+	url = https://github.com/deadbandlabs/syncro-led.git
