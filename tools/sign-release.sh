@@ -23,7 +23,7 @@
 #         (fip, fsbl also bundle manifest.blob)
 #       fsbl: installs in a consent session only (dbl-provision update-fsbl),
 #         not with rootfs or app
-#       app: sysext image built from --app-tree (usr/ only, overlay/board/README.md)
+#       app: sysext image built from --app-tree (usr/ only, overlay/board/app-repart.d)
 #     Bundle and app image signed with key 01
 # /ENDUSAGE
 set -euo pipefail

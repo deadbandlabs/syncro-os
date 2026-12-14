@@ -1,7 +1,6 @@
 # Public certificates
 
-DBL release keys, managed by dbl-keytools.
-Self-signed by `O=Deadband Inc.`, valid 100 years.
+DBL release keys, managed by dbl-keytools. Self-signed by `O=Deadband Inc.`, valid 100 years.
 
 | File | Key | Signs |
 |---|---|---|
@@ -24,20 +23,13 @@ Where each is checked:
 | unitkey TA (manifest signature) | `dbl-manifest.crt` | `BR2_PACKAGE_DBL_MANIFEST_PUBKEYS` |
 | station / host tools (DeviceID cert chain) | `dbl-deviceid-ca.crt` | (not built in) |
 
-The FIT key name is the file name without `.crt`. It must equal the HSM key label.
+The FIT key name is the file name without `.crt` and must equal the HSM key label.
 
-Release builds sign the rootfs FIT and the FIP certificates with the
-dbl-buildroot test keys. `../../tools/sign-release.sh` re-signs the FIT and
-signs the release manifest with the DBL keys, and builds the RAUC bundles. It
-refuses to sign unless the HSM keys match the files here. Each unit's TA
-re-signs the FIP certificates for that manifest (`dbl-provision`).
+Release builds sign the rootfs FIT and the FIP certificates with the dbl-buildroot test keys. `tools/sign-release.sh` re-signs the FIT and signs the release manifest with the DBL keys, and builds the RAUC bundles. It refuses to sign unless the HSM keys match the files here. Each unit's TA re-signs the FIP certificates for that manifest (`dbl-provision`).
 
-Debug builds (`../syncro-os-debug.fragment`) also trust the test key for FITs,
-RAUC bundles, app images and manifests. Debug/CI needs no HSM. A closed unit
-only boots FIP certificates its own TA signed, and a release TA signs only for
-`dbl-manifest` manifests, which `sign-release.sh` never makes for debug builds.
+Debug builds (`../syncro-os-debug.fragment`) also trust the test key for FITs, RAUC bundles, app images and manifests. Debug/CI needs no HSM. A closed unit only boots FIP certificates its own TA signed, and a release TA signs only for `dbl-manifest` manifests, which `sign-release.sh` never makes for debug builds.
 
-For local releas tests on open units, use syncro-os-testkey.fragment by running:
+For local release tests on open units, use syncro-os-testkey.fragment by running:
 
 ```
 make release TESTKEY=1

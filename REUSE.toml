@@ -21,6 +21,8 @@ SPDX-License-Identifier = "CC0-1.0"
 
 [[annotations]]
 path = [
+  "README.md",
+  "SECURITY.md",
   "overlay/syncro-os.fragment",
   "overlay/syncro-os-debug.fragment",
   "overlay/external.desc",
@@ -28,7 +30,6 @@ path = [
   "overlay/Config.in",
   "overlay/package/Config.in",
   "overlay/keys/*",
-  "overlay/board/README.md",
   "overlay/board/app-repart.d/*",
 ]
 precedence = "aggregate"
