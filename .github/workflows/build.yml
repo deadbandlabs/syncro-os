@@ -14,6 +14,9 @@ name: Build
       - "release/*"
   workflow_dispatch:
 
+"permissions":
+  contents: read
+
 "jobs":
   check:
     uses: deadbandlabs/dbl-buildroot/.github/workflows/check-reusable.yml@25b658ce7f6d7f021db35e751a8d77ff55265a3f
@@ -29,13 +32,67 @@ name: Build
         uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@25b658ce7f6d7f021db35e751a8d77ff55265a3f
         with:
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
       - name: Check lockfile
         uses: deadbandlabs/dbl-buildroot/.github/actions/lockfile@25b658ce7f6d7f021db35e751a8d77ff55265a3f
 
+  pre-commit-env:
+    name: Prepare pre-commit environment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@25b658ce7f6d7f021db35e751a8d77ff55265a3f
+
+      - name: Cache Linux source
+        id: dl-cache
+        uses: actions/cache@v5
+        with:
+          path: dl/
+          key: br-dl-linux-${{ hashFiles('modules/dbl-buildroot/buildroot.lock') }}
+
+      - name: Fetch Linux source
+        if: steps.dl-cache.outputs.cache-hit != 'true'
+        run: nix develop --option warn-dirty false '.?submodules=1#ci' --command make linux-source
+
+  pre-commit:
+    name: Run pre-commit
+    needs: pre-commit-env
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Set up Nix environment
+        uses: deadbandlabs/dbl-buildroot/.github/actions/setup-nix@25b658ce7f6d7f021db35e751a8d77ff55265a3f
+
+      - name: Restore Linux source
+        uses: actions/cache/restore@v5
+        with:
+          path: dl/
+          key: br-dl-linux-${{ hashFiles('modules/dbl-buildroot/buildroot.lock') }}
+
+      - name: Run pre-commit hooks
+        env:
+          CZ_CHECK_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
+        run: |
+          output=$(CI=1 modules/dbl-buildroot/support/pre-commit.sh 2>&1) || status=$?
+          echo "$output"
+          {
+            echo "## Pre-commit results"
+            echo '```'
+            echo "$output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "${status:-0}"
+
   release:
     name: Build release image (nix)
-    needs: [check, lockfile]
+    needs: [check, lockfile, pre-commit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -48,7 +105,6 @@ name: Build
           max-jobs: '4'
           cores: '0'
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
 
       # syncro-apps.json overlays (builtins.fetchClosure)
       - name: Enable fetch-closure
@@ -67,7 +123,7 @@ name: Build
 
       - name: Upload image artifacts
         if: ${{ steps.build.outputs.images-dir != '' }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: syncro-os-images
           path: ${{ steps.build.outputs.images-dir }}/
@@ -75,7 +131,7 @@ name: Build
 
       - name: Upload SDK artifacts
         if: ${{ steps.build.outputs.sdk-dir != '' }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: syncro-os-sdk
           path: ${{ steps.build.outputs.sdk-dir }}/
@@ -83,7 +139,7 @@ name: Build
 
   debug:
     name: Build debug image (make)
-    needs: [check, lockfile]
+    needs: [check, lockfile, pre-commit]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -96,7 +152,6 @@ name: Build
           max-jobs: '4'
           cores: '0'
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
 
       - name: Build
         id: build
@@ -113,7 +168,7 @@ name: Build
 
       - name: Upload debug image artifacts
         if: ${{ steps.build.outputs.images-dir != '' }}
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: syncro-os-debug-images
           path: ${{ steps.build.outputs.images-dir }}/

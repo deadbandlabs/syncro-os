@@ -47,7 +47,7 @@ This repo contains public certificates only. For key usage, where each is checke
 
 ## CI
 
-GitHub Actions runs on pushes and pull requests to `main` and `release/*`: pin check, lockfile check, release build, and debug build.
+GitHub Actions runs on pushes and pull requests to `main` and `release/*`: pin check, lockfile check, pre-commit hooks, release build, and debug build.
 
 ## Security
 
