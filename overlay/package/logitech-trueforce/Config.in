@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+config BR2_PACKAGE_LOGITECH_TRUEFORCE
+	bool "logitech-trueforce"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Out-of-tree kernel module (hid-logitech-dd.ko) for added
+	  Logitech wheels: G PRO, RS50, G923 PS edition with standard
+	  effects via evdev.
+
+	  Source: overlay/external/logitech-trueforce (submodule)
+	  https://github.com/mescon/logitech-trueforce-linux-driver

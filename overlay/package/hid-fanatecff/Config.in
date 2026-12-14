@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+
+config BR2_PACKAGE_HID_FANATECFF
+	bool "hid-fanatecff"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Out-of-tree kernel module (hid-fanatec.ko) for Fanatec wheels
+	  CSL/ClubSport/DD/Podium with standard effects via evdev.
+
+	  Source: overlay/external/hid-fanatecff (submodule)
+	  https://github.com/gotzl/hid-fanatecff

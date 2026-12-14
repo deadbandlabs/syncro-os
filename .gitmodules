@@ -4,3 +4,11 @@
 [submodule "overlay/external/syncro-led"]
 	path = overlay/external/syncro-led
 	url = https://github.com/deadbandlabs/syncro-led.git
+[submodule "overlay/external/hid-fanatecff"]
+	path = overlay/external/hid-fanatecff
+	url = https://github.com/gotzl/hid-fanatecff.git
+	shallow = true
+[submodule "overlay/external/logitech-trueforce"]
+	path = overlay/external/logitech-trueforce
+	url = https://github.com/mescon/logitech-trueforce-linux-driver.git
+	shallow = true

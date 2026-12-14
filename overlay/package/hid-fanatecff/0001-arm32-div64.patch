@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Austin Shirley <austin@deadband.dev>
+Date: Mon, 14 Dec 2026 00:00:00 -0700
+Subject: [PATCH] hid-ftec: avoid 64-bit division on 32-bit ARM
+
+64-bit division needs __aeabi_uldivmod on 32-bit ARM, which the kernel
+lacks. direction[0] is u16, so 32-bit math is enough.
+---
+--- a/hid-ftec.c
++++ b/hid-ftec.c
+@@ -704,7 +704,7 @@
+ 
+ 	// NOTE: some games set direction[0] == 0 and use magnitude sign for the direction
+ 	if (params->direction_enable && params->direction[0] != 0) {
+-		effect->direction = 0x10000ULL * params->direction[0] / 36000;
++		effect->direction = 0x10000U * params->direction[0] / 36000;
+ 	} else {
+ 		// default direction +X
+ 		effect->direction = 0x4000;

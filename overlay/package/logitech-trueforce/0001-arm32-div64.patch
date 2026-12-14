@@ -1,0 +1,132 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Austin Shirley <austin@deadband.dev>
+Date: Mon, 14 Dec 2026 00:00:00 -0700
+Subject: [PATCH] mainline: use div_s64/div_u64 for 64-bit divisions
+
+Open-coded 64-bit division needs __aeabi_(u)ldivmod on 32-bit ARM,
+which the kernel lacks.
+---
+--- a/mainline/hid-logitech-hidpp.c
++++ b/mainline/hid-logitech-hidpp.c
+@@ -6562,7 +6562,7 @@
+ 
+ 			if (t > duration)
+ 				t = duration;
+-			val = start + (s32)(((end - start) * (s64)t) / duration);
++			val = start + (s32)div_s64((end - start) * (s64)t, duration);
+ 		}
+ 		return hidpp_dd_apply_envelope(&eff->u.ramp.envelope, val,
+ 					   elapsed_ms, duration);
+--- a/mainline/hidpp_dd_effect_math.h
++++ b/mainline/hidpp_dd_effect_math.h
+@@ -21,12 +21,14 @@
+ #include <linux/types.h>
+ #include <linux/input.h>
+ #include <linux/kernel.h>
++#include <linux/math64.h>
+ #else
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <linux/input.h>
+ typedef uint8_t u8;  typedef uint16_t u16; typedef uint32_t u32;
+ typedef int16_t s16;  typedef int32_t s32; typedef int64_t s64;
++typedef uint64_t u64;
+ #ifndef S16_MAX
+ #define S16_MAX ((s16)0x7fff)
+ #define S16_MIN ((s16)-0x8000)
+@@ -34,6 +36,11 @@
+ #ifndef clamp
+ #define clamp(v, lo, hi) ((v) < (lo) ? (lo) : (v) > (hi) ? (hi) : (v))
+ #endif
++#ifndef HIDPP_DD_DIV64_FALLBACK
++#define HIDPP_DD_DIV64_FALLBACK
++static inline s64 div_s64(s64 n, s32 d) { return n / d; }
++static inline u64 div_u64(u64 n, u32 d) { return n / d; }
++#endif
+ #endif
+ 
+ /*
+@@ -76,8 +83,8 @@
+ 		u32 t = elapsed_ms;
+ 
+ 		scaled = attack_level +
+-			 (s32)(((s64)(abs_mag - attack_level) * (s32)t) /
+-			       (s32)span);
++			 (s32)div_s64((s64)(abs_mag - attack_level) * (s32)t,
++				     (s32)span);
+ 	} else if (length_ms && env->fade_length &&
+ 		   length_ms >= env->fade_length &&
+ 		   elapsed_ms > (fade_start = length_ms - env->fade_length)) {
+@@ -95,8 +102,8 @@
+ 		if (t > span)
+ 			t = span;
+ 		scaled = abs_mag -
+-			 (s32)(((s64)(abs_mag - fade_level) * (s32)t) /
+-			       (s32)span);
++			 (s32)div_s64((s64)(abs_mag - fade_level) * (s32)t,
++				     (s32)span);
+ 	} else {
+ 		scaled = abs_mag;
+ 	}
+--- a/mainline/hidpp_dd_texture_merge.h
++++ b/mainline/hidpp_dd_texture_merge.h
+@@ -17,6 +17,7 @@
+ #ifdef __KERNEL__
+ #include <linux/types.h>
+ #include <linux/version.h>
++#include <linux/math64.h>
+ #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+ #include <linux/unaligned.h>
+ #else
+@@ -29,6 +30,11 @@
+ typedef uint8_t u8;  typedef uint16_t u16; typedef uint32_t u32;
+ typedef uint64_t u64; typedef int16_t s16;  typedef int32_t s32;
+ typedef int64_t s64;
++#ifndef HIDPP_DD_DIV64_FALLBACK
++#define HIDPP_DD_DIV64_FALLBACK
++static inline s64 div_s64(s64 n, s32 d) { return n / d; }
++static inline u64 div_u64(u64 n, u32 d) { return n / d; }
++#endif
+ static inline void put_unaligned_le16(u16 v, void *p)
+ {
+ 	u8 *b = p; b[0] = v & 0xff; b[1] = v >> 8;
+@@ -212,7 +218,7 @@
+ {
+ 	/* firing frequency = rpm/60 * cylinders/2 (4-stroke)
+ 	 * f0_x100 = (rpm_x10/10)/60 * cyl/2 * 100 = rpm_x10 * cyl * 10 / 120 */
+-	return (u32)(((u64)tm->rpm_x10 * tm->cylinders * 10) / 120);
++	return (u32)div_u64((u64)tm->rpm_x10 * tm->cylinders * 10, 120);
+ }
+ 
+ static inline const struct hidpp_dd_texmerge_band *
+@@ -240,8 +246,8 @@
+ 	int k;
+ 
+ 	/* phase increment for h1, Q32 turns: f0 / FS per sample */
+-	u32 inc = (u32)(((u64)f0_x100 << 32) /
+-			(100ULL * HIDPP_DD_TEXMERGE_FS));
++	u32 inc = (u32)div_u64((u64)f0_x100 << 32,
++				100U * HIDPP_DD_TEXMERGE_FS);
+ 
+ 	for (k = 0; k < HIDPP_DD_TEXMERGE_HARMONICS; k++) {
+ 		s32 lut;
+@@ -259,7 +265,7 @@
+ 	{
+ 		s32 v = (s32)(((s64)acc * amp) >> 15);
+ 
+-		v = (s32)(((s64)v * tm->intensity) / 100);
++		v = (s32)div_s64((s64)v * tm->intensity, 100);
+ 		if (v > 32767) v = 32767;
+ 		if (v < -32768) v = -32768;
+ 		return (s16)v;
+@@ -314,8 +320,8 @@
+ 
+ 		if (dt > 1000000000ULL)	/* cap at 1s: caller was idle/first-call */
+ 			dt = 1000000000ULL;
+-		tm->debt_q8 += (u32)((dt * HIDPP_DD_TEXMERGE_FS * 256) /
+-				     1000000000ULL);
++		tm->debt_q8 += (u32)div_u64(dt * HIDPP_DD_TEXMERGE_FS * 256,
++					    1000000000U);
+ 		if (tm->debt_q8 > 16 * 256)
+ 			tm->debt_q8 = 16 * 256;
+ 	}

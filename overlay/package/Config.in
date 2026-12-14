@@ -4,3 +4,5 @@
 
 source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/syncro-led/Config.in"
 source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/syncro-presence-test/Config.in"
+source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/hid-fanatecff/Config.in"
+source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/logitech-trueforce/Config.in"

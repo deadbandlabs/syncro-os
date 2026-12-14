@@ -41,3 +41,9 @@ path = ["overlay/board/patches/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Deadband Inc."
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = ["overlay/package/hid-fanatecff/*.patch", "overlay/package/logitech-trueforce/*.patch"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Deadband Inc."
+SPDX-License-Identifier = "GPL-2.0-only"
