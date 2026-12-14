@@ -55,7 +55,7 @@ name: Build
 
       - name: Fetch Linux source
         if: steps.dl-cache.outputs.cache-hit != 'true'
-        run: nix develop --option warn-dirty false '.?submodules=1#ci' --command make linux-source
+        run: nix develop --option warn-dirty false '.?submodules=1#ci' --command bash -c 'make myc_yf135_defconfig && make linux-source'
 
   pre-commit:
     name: Run pre-commit
