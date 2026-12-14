@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+#
+# Release quiet boot console, used by BR2_PACKAGE_SYNCRO_QUIET_BOOT
+silent=1
+silent_linux=no
+# Kernel console at loglevel 4, used by parent_boot_hook (parent-u-boot.env)
+# Full log still in dmesg/journal
+kernel_quiet=quiet

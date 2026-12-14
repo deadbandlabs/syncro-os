@@ -19,3 +19,11 @@ define UBOOT_SYNCRO_OS_PROGRAMMER_ENV
 endef
 UBOOT_PRE_BUILD_HOOKS += UBOOT_SYNCRO_OS_PROGRAMMER_ENV
 endif
+
+# Add quiet boot console used for release builds
+ifeq ($(BR2_PACKAGE_SYNCRO_QUIET_BOOT)$(BR2_PACKAGE_DBL_SERVICE),y)
+define UBOOT_SYNCRO_OS_QUIET_ENV
+	cat $(BR2_EXTERNAL_SYNCRO_OS_PATH)/board/uboot-env-quiet.txt >> $(@D)/dbl-default-env.txt
+endef
+UBOOT_PRE_BUILD_HOOKS += UBOOT_SYNCRO_OS_QUIET_ENV
+endif

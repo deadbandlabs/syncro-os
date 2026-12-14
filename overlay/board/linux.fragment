@@ -46,5 +46,16 @@ CONFIG_STM32_ADC=y
 #CONFIG_CAN_M_CAN=m
 #CONFIG_CAN_M_CAN_PLATFORM=m
 
+# Reduce ttys generated for udev during boot, only serial console is used
+# CONFIG_VT is not set
+# CONFIG_LEGACY_PTYS is not set
+CONFIG_UNIX98_PTYS=y
+
 # USB bus powered, never suspends
 # CONFIG_SUSPEND is not set
+
+# Reduce RAM disks/loop devices at boot (created on demand)
+CONFIG_BLK_DEV_RAM=y
+CONFIG_BLK_DEV_RAM_COUNT=1
+CONFIG_BLK_DEV_LOOP=y
+CONFIG_BLK_DEV_LOOP_MIN_COUNT=0

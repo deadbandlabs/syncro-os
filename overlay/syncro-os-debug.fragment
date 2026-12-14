@@ -10,6 +10,9 @@ BR2_PACKAGE_DBL_VERITY_SIG_CERTS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/debug-cert
 # Debug flashes carry the test-key manifest in the manifest partition (bundle-images.sh)
 BR2_PACKAGE_DBL_MANIFEST_PUBKEYS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-manifest.crt $(BR2_EXTERNAL_DBL_MP13X_PATH)/board/myc-yf135/insecure-test-key/insecure-test-key.crt"
 
+# Full U-Boot and kernel console output
+# BR2_PACKAGE_SYNCRO_QUIET_BOOT is not set
+
 # SSH/ECM/getty always on, using dev SSH key
 BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/rootfs-overlay-debug"
 

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# Special release build configuration trusting the PUBLIC, INSECURE dbl-buildroot test key:
+# Only for local tests on open units, see keys/README.md
+# Keep the key lines equal to syncro-os-debug.fragment
+
+BR2_PACKAGE_DBL_FIT_PUBKEYS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-release.crt $(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-release-backup.crt $(BR2_EXTERNAL_DBL_MP13X_PATH)/board/myc-yf135/insecure-test-key/insecure-test-key.crt"
+BR2_PACKAGE_DBL_RAUC_KEYRING="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/debug-certs.pem"
+BR2_PACKAGE_DBL_VERITY_SIG_CERTS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/debug-certs.pem"
+BR2_PACKAGE_DBL_MANIFEST_PUBKEYS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/keys/dbl-manifest.crt $(BR2_EXTERNAL_DBL_MP13X_PATH)/board/myc-yf135/insecure-test-key/insecure-test-key.crt"

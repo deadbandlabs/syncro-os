@@ -1,3 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Deadband Inc.
 source "$BR2_EXTERNAL_SYNCRO_OS_PATH/package/Config.in"
+
+config BR2_PACKAGE_SYNCRO_QUIET_BOOT
+	bool "quiet boot console"
+	default y
+	help
+	  Silent U-Boot and kernel `quiet` (board/uboot-env-quiet.txt).

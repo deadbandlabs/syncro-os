@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Deadband Inc.
-# NB: SD card is only auto-mounted at boot
-
+# Started by udev rules.d/60-syncro-sd.rules when card appears
 [Unit]
 Description=Mount user SD card
 ConditionKernelCommandLine=!dbl.consent=1
@@ -11,6 +10,3 @@ What=/dev/mmcblk0p1
 Where=/mnt/sd
 Type=vfat
 Options=noexec,nosuid,nodev,nofail
-
-[Install]
-WantedBy=local-fs.target
