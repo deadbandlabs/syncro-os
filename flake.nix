@@ -74,8 +74,9 @@
           # Regenerate with `make nix-lock`
           lockfile = ./buildroot.lock;
           # Inject xferd + the built-in app into the rootfs
-          extraRootfsOverlays =
-            { sdk, pkgs }: [ (if src then srcOverlay { inherit sdk app; } else prebuiltOverlay app) ];
+          extraRootfsOverlays = { sdk, pkgs }: [
+            (if src then srcOverlay { inherit sdk app; } else prebuiltOverlay app)
+          ];
         };
 
       project = mkOs defaultApp false;
@@ -110,8 +111,7 @@
       };
       packages = project.packages // {
         ${system} =
-          project.packages.${system}
-          // pkgs.lib.foldl' (acc: app: acc // appPackages.${app}) { } apps;
+          project.packages.${system} // pkgs.lib.foldl' (acc: app: acc // appPackages.${app}) { } apps;
       };
     };
 }

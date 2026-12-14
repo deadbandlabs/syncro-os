@@ -40,7 +40,12 @@ while :; do
   # EV_KEY(1) KEY_PROG1(148) press(1); ignore release, autorepeat, SYN
   [ "$5 $6 $7" = "1 148 1" ] || continue
   if [ -n "$(ls -A "$HOLD" 2>/dev/null)" ]; then
-    echo "userbtn-default: held by $(ls "$HOLD" | tr '\n' ' ')"
+    held=
+    for f in "$HOLD"/*; do
+      [ -e "$f" ] || continue
+      held="$held ${f##*/}"
+    done
+    echo "userbtn-default: held by$held"
     continue
   fi
   mode=$((($(usb-mode) + 1) % 3))

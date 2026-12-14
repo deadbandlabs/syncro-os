@@ -38,6 +38,7 @@ only boots FIP certificates its own TA signed, and a release TA signs only for
 `dbl-manifest` manifests, which `sign-release.sh` never makes for debug builds.
 
 For local releas tests on open units, use syncro-os-testkey.fragment by running:
+
 ```
 make release TESTKEY=1
 make linux-reconfigure optee-os-rebuild uboot-rebuild arm-trusted-firmware-rebuild all

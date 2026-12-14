@@ -13,6 +13,7 @@ path = [
   "flake.lock",
   "flake.nix",
   "buildroot.lock",
+  "syncro-apps.json",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Deadband Inc."
