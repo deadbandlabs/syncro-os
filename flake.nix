@@ -15,10 +15,9 @@
   inputs = {
     # Include git submodules (modules/dbl-buildroot) in the flake source
     self.submodules = true;
-    # Apps (cogboxd) + xferd source + build recipe (lib.mkOsOverlay)
-    # Cross-compiled by Nix and dropped into the rootfs as an overlay (see dbl-buildroot #18)
+    # Apps (cogboxd) + xferd source, only fetched by *-src outputs
     # For local dev against a working tree:
-    #   nix build --override-input syncro-apps path:../syncro-cogbox
+    #   nix build .#image-cogbox-src --override-input syncro-apps path:../syncro-cogbox
     # Update with `nix flake update syncro-apps`
     syncro-apps.url = "git+https://git.dbl.sh/deadbandinc/syncro-apps";
   };
@@ -34,12 +33,36 @@
         .legacyPackages.${system};
 
       # Built-in app, runs until an app sysext is installed
-      # Any syncro-apps.lib.apps name, image-<app> / <app>-overlay below
+      # Any syncro-apps.json overlay name, image-<app> / <app>-overlay below
       # Debug CI takes APP from the Makefile, keep both in sync
       defaultApp = "cogbox";
 
-      mkOs =
+      # syncro-apps CI artifact overlays.json (publish-overlays)
+      prebuilt = builtins.fromJSON (builtins.readFile ./syncro-apps.json);
+      apps = builtins.attrNames prebuilt.overlays;
+
+      # Requires experimental feature fetch-closure
+      prebuiltOverlay =
         app:
+        let
+          sdk = builtins.unsafeDiscardStringContext (toString project.packages.${system}.toolchain);
+        in
+        if prebuilt.sdk != sdk then
+          throw "syncro-apps.json sdk ${prebuilt.sdk} != image toolchain ${sdk}, use ${app}-overlay-src or update syncro-apps.json"
+        else
+          builtins.fetchClosure {
+            fromStore = "https://deadbandlabs.cachix.org";
+            inherit (prebuilt.overlays.${app}) fromPath toPath;
+          };
+
+      srcOverlay =
+        { sdk, app }:
+        syncro-apps.lib.mkOsOverlay {
+          inherit sdk pkgs app;
+        };
+
+      mkOs =
+        app: src:
         (import ./modules/dbl-buildroot/lib.nix).mkProject {
           name = "syncro-os";
           board = "myc-yf135";
@@ -51,25 +74,21 @@
           # Regenerate with `make nix-lock`
           lockfile = ./buildroot.lock;
           # Inject xferd + the built-in app into the rootfs
-          # syncro-apps defines install layout + enablement (lib.mkOsOverlay)
-          extraRootfsOverlays = { sdk, pkgs }: [ (syncro-apps.lib.mkOsOverlay { inherit sdk pkgs app; }) ];
+          extraRootfsOverlays =
+            { sdk, pkgs }: [ (if src then srcOverlay { inherit sdk app; } else prebuiltOverlay app) ];
         };
 
-      project = mkOs defaultApp;
+      project = mkOs defaultApp false;
 
-      # <app>-overlay dirs, built against this image's SDK
       # Makefile resolves the name via DBL_BR_NIX_ROOTFS_OVERLAYS
-      appOverlay =
-        app:
-        syncro-apps.lib.mkOsOverlay {
-          inherit pkgs;
+      appPackages = pkgs.lib.genAttrs apps (app: {
+        "image-${app}" = (mkOs app false).packages.${system}.default;
+        "image-${app}-src" = (mkOs app true).packages.${system}.default;
+        "${app}-overlay" = prebuiltOverlay app;
+        "${app}-overlay-src" = srcOverlay {
           sdk = project.packages.${system}.toolchain;
           inherit app;
         };
-
-      appPackages = pkgs.lib.genAttrs syncro-apps.lib.apps (app: {
-        "image-${app}" = (mkOs app).packages.${system}.default;
-        "${app}-overlay" = appOverlay app;
       });
     in
     # Default image, per-app outputs above
@@ -92,7 +111,7 @@
       packages = project.packages // {
         ${system} =
           project.packages.${system}
-          // pkgs.lib.foldl' (acc: app: acc // appPackages.${app}) { } syncro-apps.lib.apps;
+          // pkgs.lib.foldl' (acc: app: acc // appPackages.${app}) { } apps;
       };
     };
 }

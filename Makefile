@@ -17,13 +17,26 @@ else ifneq ($(TESTKEY),)
 $(error TESTKEY=$(TESTKEY): accepted: 1)
 endif
 
-# Built-in app bundled in the image, any name in syncro-apps.lib.apps
+# Built-in app bundled in the image, any overlay in syncro-apps.json
 # Keep equal to defaultApp in flake.nix
 APP ?= cogbox
 
-# xferd + built-in app are built by Nix (flake input syncro-apps), not Buildroot
+# xferd + built-in app overlay
+# Default: prebuilt from cachix (syncro-apps.json)
+# SRC=1: build from syncro-apps source
 # Must be set before the include so parent.mk picks it up
+ifeq ($(SRC),1)
+DBL_BR_NIX_ROOTFS_OVERLAYS := $(APP)-overlay-src
+else ifneq ($(SRC),)
+$(error SRC=$(SRC): accepted: 1)
+else
 DBL_BR_NIX_ROOTFS_OVERLAYS := $(APP)-overlay
+define NIX_CONFIG_FETCH_CLOSURE
+$(NIX_CONFIG)
+extra-experimental-features = fetch-closure
+endef
+export NIX_CONFIG := $(NIX_CONFIG_FETCH_CLOSURE)
+endif
 
 include modules/dbl-buildroot/support/parent.mk
 

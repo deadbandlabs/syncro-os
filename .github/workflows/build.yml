@@ -50,6 +50,13 @@ name: Build
           cachix-auth-token: ${{ secrets.CACHIX_AUTH_TOKEN }}
           github-external-token: ${{ secrets.GH_PUBLIC_TOKEN }}
 
+      # syncro-apps.json overlays (builtins.fetchClosure)
+      - name: Enable fetch-closure
+        shell: bash
+        run: |
+          mkdir -p ~/.config/nix
+          echo 'extra-experimental-features = fetch-closure' >> ~/.config/nix/nix.conf
+
       - name: Build
         id: build
         uses: deadbandlabs/dbl-buildroot/.github/actions/build@25b658ce7f6d7f021db35e751a8d77ff55265a3f

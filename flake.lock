@@ -2,11 +2,11 @@
   "nodes": {
     "dbl-buildroot": {
       "locked": {
-        "lastModified": 1794280000,
-        "narHash": "sha256-YCw2nD21bbgvZs8HvXIhWqLKCn+wSiFhAT2N0H4ALJc=",
+        "lastModified": 1797029651,
+        "narHash": "sha256-UcnoWFsasfV3mk+XR4BQcT8DwooTLH0CxIO38OCiql0=",
         "owner": "deadbandlabs",
         "repo": "dbl-buildroot",
-        "rev": "f2de642c8b2eae4308f4c3f944873ef241dc0d4e",
+        "rev": "25b658ce7f6d7f021db35e751a8d77ff55265a3f",
         "type": "github"
       },
       "original": {
@@ -82,11 +82,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1797012915,
-        "narHash": "sha256-BCBMwE+S6nyO/Kgm2+zDTwk2b36MevtvYlH9TNCpIn4=",
+        "lastModified": 1797280404,
+        "narHash": "sha256-mO76ajgQyFyQhnHQU1chn5wCt4P3F20lG/vffFa9d/E=",
         "ref": "refs/heads/main",
-        "rev": "10b4658eec2dda1645b864c3e8bebdc160983875",
-        "revCount": 80,
+        "rev": "af54a924f74fd2fd5e5c32a538c242f150e59ac3",
+        "revCount": 82,
         "type": "git",
         "url": "https://git.dbl.sh/deadbandinc/syncro-apps"
       },
