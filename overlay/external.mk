@@ -4,8 +4,12 @@
 # Add LINUX_POST_PATCH_HOOKS, custom packages, etc. here.
 include $(sort $(wildcard $(BR2_EXTERNAL_SYNCRO_OS_PATH)/package/*/*.mk))
 
-# SW3 user presence PTA (node in board/dts/parent-optee.dtsi)
+# Added dbl-buildroot PTAs to support syncro-os
+# Node in board/dts/parent-optee.dtsi
+# SW3 user presence PTA
 OPTEE_OS_MAKE_OPTS += CFG_USER_PRESENCE_PTA=y
+# Status LED user indicator PTA
+OPTEE_OS_MAKE_OPTS += CFG_USER_INDICATOR_PTA=y
 
 # OP-TEE default is y. No secure storage user (SSK/RPMB only affected, unit keys
 # are HUK_SUBKEY_UNIQUE_TA), /mnt/tee unused

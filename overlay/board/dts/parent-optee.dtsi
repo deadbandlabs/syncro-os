@@ -19,4 +19,50 @@
 				     <&gpioi (TZPROT(1) | GPIO_STM32_NSEC)>;
 		access-controllers-names = "armed", "idle";
 	};
+
+	/*
+	 * D12 status LED (common anode, active-low sink), TIM1 PWM (syncro-led)
+	 * Active: secure GPIO outputs, solid red (R low, G and B high)
+	 * Idle: back to TIM1 AF1, non-secure
+	 */
+	user-indicator {
+		compatible = "optee,user-indicator";
+		pinctrl-names = "active", "idle";
+		pinctrl-0 = <&led_indicator_active>;
+		pinctrl-1 = <&led_indicator_idle>;
+		access-controllers = <&gpioe (TZPROT(9) | TZPROT(13))>,
+				     <&gpioa TZPROT(9)>,
+				     <&gpioe (TZPROT(9) | TZPROT(13) | GPIO_STM32_NSEC)>,
+				     <&gpioa (TZPROT(9) | GPIO_STM32_NSEC)>;
+		access-controllers-names = "active", "active", "idle", "idle";
+	};
+};
+
+&pinctrl {
+	led_indicator_active: led-indicator-active-0 {
+		red {
+			pinmux = <STM32_PINMUX('E', 13, GPIO)>;
+			output-low;
+		};
+		green-blue {
+			pinmux = <STM32_PINMUX('E', 9, GPIO)>,
+				 <STM32_PINMUX('A', 9, GPIO)>;
+			output-high;
+		};
+	};
+
+	/*
+	 * Same as U-Boot's pwm1_pins_syncro (parent-u-boot.dtsi)
+	 * Applied while pins are still secure released by "idle" firewall
+	 */
+	led_indicator_idle: led-indicator-idle-0 {
+		pins {
+			pinmux = <STM32_PINMUX('A', 9, AF1)>,
+				 <STM32_PINMUX('E', 13, AF1)>,
+				 <STM32_PINMUX('E', 9, AF1)>;
+			bias-disable;
+			drive-push-pull;
+			slew-rate = <0>;
+		};
+	};
 };
