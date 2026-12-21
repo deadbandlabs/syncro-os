@@ -7,6 +7,8 @@
  *   syncro-app-sign cert OUT              unit certificate, PEM
  *   syncro-app-sign verity ROOTHASH OUT   PKCS#7 DER over the root hash
  *                                         (64 hex), after a new SW3 press
+ *   syncro-app-sign press                 user approval only: LED red, wait
+ *                                         for a new SW3 press, no signature
  *   syncro-app-sign local-key KEY CERT    throwaway P-256 key + self-signed
  *                                         cert (PEM) for a local RAUC bundle,
  *                                         no TA
@@ -16,9 +18,7 @@
  *                                         .crt files in DIRs, as systemd does
  *                                         (NOINTERN|NOVERIFY), no TA
  *   syncro-app-sign check-cert CERT       app creator certificate: one PEM
- *                                         X.509, P-384 key; prints its
- *                                         subject hash (openssl
- *                                         -subject_hash), no TA
+ *                                         X.509, P-384 key, no TA
  * Exit: 0 ok, 2 no press within the timeout, 1 error (verify: no match)
  */
 #include <dirent.h>
@@ -42,6 +42,7 @@ static int usage(void)
 	fprintf(stderr,
 		"usage: syncro-app-sign cert OUT\n"
 		"       syncro-app-sign verity ROOTHASH OUT\n"
+		"       syncro-app-sign press\n"
 		"       syncro-app-sign local-key KEY CERT\n"
 		"       syncro-app-sign verify P7 ROOTHASH DIR...\n"
 		"       syncro-app-sign check-cert CERT\n");
@@ -234,7 +235,7 @@ out:
 
 /*
  * App creator certificate: exactly one PEM certificate, nothing else, P-384
- * EC key. Prints the subject hash used for the RAUC keyring file name
+ * EC key
  */
 static int check_cert(const char *path)
 {
@@ -267,7 +268,6 @@ static int check_cert(const char *path)
 		fprintf(stderr, "syncro-app-sign: key must be P-384\n");
 		goto out;
 	}
-	printf("%08lx\n", X509_subject_name_hash(x));
 	rc = 0;
 out:
 	X509_free(extra);
@@ -315,6 +315,10 @@ int main(int argc, char **argv)
 		op.params[0].tmpref.size = sizeof(rh);
 		op.params[1].tmpref.buffer = out;
 		op.params[1].tmpref.size = sizeof(out);
+	} else if (argc == 2 && !strcmp(argv[1], "press")) {
+		cmd = SYNCRO_APP_CMD_PRESS;
+		op.paramTypes = TEEC_PARAM_TYPES(TEEC_NONE, TEEC_NONE,
+						 TEEC_NONE, TEEC_NONE);
 	} else {
 		return usage();
 	}
@@ -330,7 +334,7 @@ int main(int argc, char **argv)
 		fprintf(stderr, "syncro-app-sign: open TA: 0x%08x\n", res);
 		goto out_ctx;
 	}
-	if (cmd == SYNCRO_APP_CMD_SIGN_VERITY)
+	if (cmd != SYNCRO_APP_CMD_CERT)
 		fprintf(stderr, "press the button\n");
 	res = TEEC_InvokeCommand(&sess, cmd, &op, &origin);
 	if (res == SYNCRO_APP_ERROR_TIMEOUT) {
@@ -347,6 +351,8 @@ int main(int argc, char **argv)
 					  (uint8_t *)b, len,
 					  "-----END CERTIFICATE-----\n") ? 1 : 0;
 		free(b);
+	} else if (cmd == SYNCRO_APP_CMD_PRESS) {
+		rc = 0;
 	} else {
 		rc = write_file(path, "", out, op.params[1].tmpref.size, "") ?
 			 1 : 0;

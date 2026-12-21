@@ -367,6 +367,16 @@ out:
 	return res;
 }
 
+static TEE_Result cmd_press(uint32_t pt)
+{
+	if (pt != TEE_PARAM_TYPES(TEE_PARAM_TYPE_NONE,
+				  TEE_PARAM_TYPE_NONE,
+				  TEE_PARAM_TYPE_NONE,
+				  TEE_PARAM_TYPE_NONE))
+		return TEE_ERROR_BAD_PARAMETERS;
+	return wait_presence();
+}
+
 TEE_Result TA_CreateEntryPoint(void)
 {
 	return TEE_SUCCESS;
@@ -396,6 +406,8 @@ TEE_Result TA_InvokeCommandEntryPoint(void *sess __unused, uint32_t cmd,
 		return cmd_cert(pt, params);
 	case SYNCRO_APP_CMD_SIGN_VERITY:
 		return cmd_sign_verity(pt, params);
+	case SYNCRO_APP_CMD_PRESS:
+		return cmd_press(pt);
 	default:
 		return TEE_ERROR_NOT_SUPPORTED;
 	}

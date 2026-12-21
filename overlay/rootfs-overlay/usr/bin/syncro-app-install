@@ -1,15 +1,21 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Copyright 2026 Deadband Inc.
-# syncro-app-install: install a RAUC bundle. Apps signed by a pinned
-# creator install as-is; other apps get a unit-signed verity signature
-# after an SW3 press, then are rebuilt into a local bundle.
+# syncro-app-install: install a RAUC bundle
+#
+# Signed by:
+#   DBL release     installed as-is (OS or app)
+#   pinned creator  app only, no button press
+#   anyone else     app only, unit-signed after SW3 press
+# App only: app image is rebuilt into a local bundle, the rest is dropped
+#
+# DBL_ALLOW_DOWNGRADE=1 requires SW3 press (DBL release bundles)
 #
 # USAGE:
 #   syncro-app-install [--reboot] BUNDLE
-#                       Reboot is used after a successful OS bundle install
+#                       --reboot: reboot after a successful OS install
 #   syncro-app-install --cancel
-#                       Stop an install waiting for the SW3 press
+#                       stop an install waiting for SW3 press
 # /ENDUSAGE
 
 set -eu
@@ -25,7 +31,6 @@ fail() {
 }
 
 KEYRING=/etc/rauc/keyring.pem
-CREATORS=/run/syncro/rauc-keyring
 # Staged verity certs (creators + unit)
 VERITY=/run/verity.d
 STATE=/run/syncro-app-install
@@ -37,7 +42,7 @@ reboot=0
 case ${1-} in
   --cancel)
     [ $# -eq 1 ] || usage
-    [ -e "$STATE/waiting-button" ] || fail "no install is waiting for the button"
+    [ -e "$STATE/waiting-button" ] || fail "no install is waiting the button"
     touch "$STATE/cancel"
     exit 0
     ;;
@@ -66,7 +71,33 @@ app_only() {
     ! grep -q '^\[hooks\]\|^\[handler\]\|^hooks=' "$1"
 }
 
+# Run $@ (syncro-app-sign, waits for SW3), stopped by --cancel
+# HOLD: SW3 does not cycle the USB mode (userbtn-default)
+wait_press() {
+  mkdir -p "$STATE" "${HOLD%/*}"
+  rm -f "$STATE/cancel"
+  echo "$$" >"$HOLD"
+  touch "$STATE/waiting-button"
+  "$@" &
+  signer=$!
+  while kill -0 $signer 2>/dev/null; do
+    if [ -e "$STATE/cancel" ]; then
+      kill $signer 2>/dev/null || true
+      rm -f "$STATE/cancel"
+      fail "cancelled"
+    fi
+    sleep 0.2
+  done
+  rc=0
+  wait $signer || rc=$?
+  rm -f "$HOLD" "$STATE/waiting-button"
+  [ $rc -ne 2 ] || fail "no button press"
+  [ $rc -eq 0 ] || fail "button approval failed"
+}
+
 if info=$(rauc info --keyring="$KEYRING" --output-format=shell "$bundle" 2>/dev/null); then
+  # Host sets this flag, the user must approve intentional install on unit
+  [ "${DBL_ALLOW_DOWNGRADE:-0}" != 1 ] || wait_press syncro-app-sign press
   rauc install "$bundle"
   # OS images need a reboot; app-post-install applies app artifacts now
   if [ $reboot = 1 ] &&
@@ -78,8 +109,6 @@ if info=$(rauc info --keyring="$KEYRING" --output-format=shell "$bundle" 2>/dev/
   exit 0
 fi
 
-mkdir -p "$STATE"
-rm -f "$STATE/cancel"
 work=$(mktemp -d)
 chmod 700 "$work"
 mnt=$work/b
@@ -151,15 +180,14 @@ check_image() {
   rm -f "$work/root" "$work/verity"
 }
 
-# Sig partition JSON of image $1, checked against staged verity certs
+# True if image $1 has a verity signature by a staged cert
 verity_sig() {
   dd if="$1" of="$work/sig" bs=512 skip=$((sig_off / 512)) count=$((sig_len / 512)) 2>/dev/null
   tr -d '\000' <"$work/sig" >"$work/sig.json"
-  [ "$(sed -n 's/.*"rootHash":"\([0-9a-f]*\)".*/\1/p' "$work/sig.json")" = "$rh" ] ||
-    fail "app image signature is for another root hash"
+  [ "$(sed -n 's/.*"rootHash":"\([0-9a-f]*\)".*/\1/p' "$work/sig.json")" = "$rh" ] || return 1
   sed -n 's/.*"signature":"\([A-Za-z0-9+\/=]*\)".*/\1/p' "$work/sig.json" | base64 -d >"$work/p7" 2>/dev/null ||
-    fail "app image signature is not base64"
-  syncro-app-sign verify "$work/p7" "$rh" "$VERITY"
+    return 1
+  syncro-app-sign verify "$work/p7" "$rh" "$VERITY" 2>/dev/null
 }
 
 # ext-lock stages at boot only with an app installed, and push does not stage
@@ -168,63 +196,35 @@ syncro-apptrust stage || echo "syncro-app-install: no app creator certs staged" 
 raw=$mnt/$(sed -n '/^\[image\.apps\/app\]/,/^\[/s/^filename=//p' "$mnt/manifest.raucm")
 [ -f "$raw" ] || fail "no app image in the bundle"
 
-if [ -n "$(ls -A "$CREATORS" 2>/dev/null)" ] &&
-  rauc -C "keyring:directory=$CREATORS" info "$bundle" >/dev/null 2>&1; then
-  # Early refusal only: a verity signature that systemd would refuse must not
-  # replace the current app. Trust check applied at merge.
-  cp "$raw" "$work/app.raw"
-  umount "$mnt"
-  mnt=
-  check_image "$work/app.raw"
-  verity_sig "$work/app.raw" ||
-    fail "app image verity signature is not trusted (the bundle signer is a trusted creator)"
-  rm -f "$work/app.raw"
-  exec rauc -C "keyring:directory=$CREATORS" install "$bundle"
-fi
-
-# Unit key: rebuild the app with a unit-signed verity signature
 cp "$raw" "$work/app.raw"
 umount "$mnt"
 mnt=
 raw=$work/app.raw
 check_image "$raw"
 
-# Signing window: SW3 does not cycle the USB mode (userbtn-default)
-mkdir -p "${HOLD%/*}"
-echo "$$" >"$HOLD"
-touch "$STATE/waiting-button"
-syncro-app-sign verity "$rh" "$work/p7" &
-signer=$!
-while kill -0 $signer 2>/dev/null; do
-  if [ -e "$STATE/cancel" ]; then
-    kill $signer 2>/dev/null || true
-    rm -f "$STATE/cancel"
-    fail "cancelled"
-  fi
-  sleep 0.2
-done
-rc=0
-wait $signer || rc=$?
-rm -f "$HOLD" "$STATE/waiting-button"
-[ $rc -ne 2 ] || fail "no button press"
-[ $rc -eq 0 ] || fail "unit signing failed"
+if verity_sig "$raw"; then
+  echo "syncro-app-install: app signed by a trusted key, no button press needed"
+else
+  rm -f "$work/p7"
+  wait_press syncro-app-sign verity "$rh" "$work/p7"
 
-# Signature JSON zero-padded over the whole sig partition
-{
-  printf '{"rootHash":"%s","signature":"' "$rh"
-  base64 -w0 "$work/p7"
-  printf '"}'
-} >"$work/sig.json"
-[ "$(wc -c <"$work/sig.json")" -lt "$sig_len" ] || fail "signature does not fit"
-head -c "$sig_len" /dev/zero | dd of="$work/sig.json" bs=1 seek="$(wc -c <"$work/sig.json")" conv=notrunc 2>/dev/null
-dd if="$work/sig.json" of="$raw" bs=512 seek=$((sig_off / 512)) count=$((sig_len / 512)) conv=notrunc 2>/dev/null
+  # Signature JSON zero-padded over the whole sig partition
+  {
+    printf '{"rootHash":"%s","signature":"' "$rh"
+    base64 -w0 "$work/p7"
+    printf '"}'
+  } >"$work/sig.json"
+  [ "$(wc -c <"$work/sig.json")" -lt "$sig_len" ] || fail "signature does not fit"
+  head -c "$sig_len" /dev/zero | dd of="$work/sig.json" bs=1 seek="$(wc -c <"$work/sig.json")" conv=notrunc 2>/dev/null
+  dd if="$work/sig.json" of="$raw" bs=512 seek=$((sig_off / 512)) count=$((sig_len / 512)) conv=notrunc 2>/dev/null
+fi
 
 # Local bundle: transport signature is not a trust decision here, a
-# throwaway key signs it
+# throwaway key signs it. Nothing from the pushed manifest is kept
 mkdir "$work/bundle"
 mv "$raw" "$work/bundle/app.raw"
 compat=$(sed -n 's/^compatible=//p' /etc/rauc/system.conf | head -n1)
-printf '[update]\ncompatible=%s\nversion=unit\n\n[bundle]\nformat=verity\n\n[image.apps/app]\nfilename=app.raw\n' \
+printf '[update]\ncompatible=%s\nversion=local\n\n[bundle]\nformat=verity\n\n[image.apps/app]\nfilename=app.raw\n' \
   "$compat" >"$work/bundle/manifest.raucm"
 syncro-app-sign local-key "$work/local.key" "$work/local.crt"
 rauc bundle --cert="$work/local.crt" --key="$work/local.key" \

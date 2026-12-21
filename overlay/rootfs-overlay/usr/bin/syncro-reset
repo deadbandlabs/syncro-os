@@ -25,8 +25,10 @@ fail() {
 }
 
 MNT=/run/syncro-reset
+HOLD=/run/userbtn/hold.d/syncro-reset
 
 cleanup() {
+  rm -f "$HOLD"
   if [ -d "$MNT" ]; then
     umount "$MNT" 2>/dev/null || true
     rmdir "$MNT" 2>/dev/null || true
@@ -43,6 +45,10 @@ if ! grep -q 'dbl\.consent=1' /proc/cmdline; then
     fail "dev mode is on, turn it off or reset in a consent session"
   [ "$(syncro-apptrust status | head -n1)" = "pins 0/5" ] ||
     fail "app creators are pinned, remove them or reset in a consent session"
+  # Host can request a reset, user must approve on device
+  mkdir -p "${HOLD%/*}"
+  touch "$HOLD"
+  syncro-app-sign press || fail "not approved with button"
   touch /mnt/overlay/factory-reset
   sync
   # Delayed so caller can report back

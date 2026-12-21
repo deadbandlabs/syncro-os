@@ -28,6 +28,12 @@
  */
 #define SYNCRO_APP_CMD_SIGN_VERITY 1
 
+/*
+ * User approval only: waits for a new SW3 press (SYNCRO_APP_PRESS_MS)
+ * TEE_SUCCESS = pressed. No parameters, no signature, unit key not used
+ */
+#define SYNCRO_APP_CMD_PRESS 2
+
 #define SYNCRO_APP_ROOT_HASH_LEN 32
 #define SYNCRO_APP_CERT_MAX 1024
 #define SYNCRO_APP_P7_MAX 2048
