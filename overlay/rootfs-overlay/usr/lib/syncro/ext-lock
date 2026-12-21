@@ -25,3 +25,7 @@ if [ -d "$app" ] && [ -n "$(ls -A "$app")" ]; then
   echo "ext-lock: $app is a directory, refusing app merge" >&2
   exit 1
 fi
+
+if [ -e "$app" ]; then
+  syncro-apptrust stage || echo "ext-lock: no app creator certs staged" >&2
+fi

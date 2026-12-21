@@ -11,4 +11,5 @@ grep -q '^\[image\.apps/' "$RAUC_BUNDLE_MOUNT_POINT/manifest.raucm" || exit 0
 grep -q '^\[image\.rootfs\]' "$RAUC_BUNDLE_MOUNT_POINT/manifest.raucm" && exit 0
 
 systemctl reset-failed syncro-app.service xferd.service 2>/dev/null || true
+syncro-apptrust stage || echo "app-post-install: no app creator certs staged" >&2
 systemctl restart systemd-sysext.service
