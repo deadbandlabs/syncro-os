@@ -33,6 +33,9 @@ BR2_PACKAGE_SYSTEMD_SYSEXT=y
 BR2_PACKAGE_CRYPTSETUP=y
 # Using device-mapper only
 # BR2_PACKAGE_LVM2_STANDARD_INSTALL is not set
+# Unit app signing key (SW3 press), for apps without a trusted signature
+BR2_PACKAGE_SYNCRO_APP_SIGN=y
+BR2_PACKAGE_DBL_TEE_EXTRA_TA_DIRS="$(BR2_EXTERNAL_SYNCRO_OS_PATH)/package/syncro-app-sign/src/ta/syncro_app"
 
 # Stack syncro-os rootfs overlay on top of the base board overlay
 # NB: relies on merge-defconfig.py accumulating BR2_ROOTFS_OVERLAY
