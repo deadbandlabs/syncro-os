@@ -15,6 +15,9 @@ OPTEE_OS_MAKE_OPTS += CFG_USER_INDICATOR_PTA=y
 # are HUK_SUBKEY_UNIQUE_TA), /mnt/tee unused
 OPTEE_OS_MAKE_OPTS += CFG_CORE_HUK_SUBKEY_COMPAT=n
 
+# Requires optee_os #8387
+OPTEE_OS_MAKE_OPTS += CFG_INSECURE=n
+
 # Programmer FIP with NAND OTP bring-up
 # Runs after dbl-buildroot's UBOOT_DBL_MP13X_DEFAULT_ENV and appends
 ifeq ($(BR2_PACKAGE_DBL_SERVICE),y)
