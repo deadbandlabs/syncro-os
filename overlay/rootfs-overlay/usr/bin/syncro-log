@@ -49,6 +49,7 @@ case $1 in
     if [ "$1" = on ]; then
       mkdir -p "$JOURNAL"
       journalctl --flush
+      journalctl --sync
       echo "syncro-log: persistent journal on"
     else
       if [ -d "$JOURNAL" ]; then
