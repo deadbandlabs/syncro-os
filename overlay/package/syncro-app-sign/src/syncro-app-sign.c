@@ -9,7 +9,7 @@
  *                                         (64 hex), after a new SW3 press
  *   syncro-app-sign press                 user approval only: LED red, wait
  *                                         for a new SW3 press, no signature
- *   syncro-app-sign local-key KEY CERT    throwaway P-256 key + self-signed
+ *   syncro-app-sign local-key KEY CERT    throwaway P-384 key + self-signed
  *                                         cert (PEM) for a local RAUC bundle,
  *                                         no TA
  *   syncro-app-sign verify P7 ROOTHASH DIR...
@@ -113,7 +113,7 @@ static char *pem_body(const uint8_t *der, size_t len, size_t *out_len)
 /* Throwaway key: only use is the RAUC transport signature */
 static int local_key(const char *key_path, const char *crt_path)
 {
-	EVP_PKEY *k = EVP_EC_gen("P-256");
+	EVP_PKEY *k = EVP_EC_gen("P-384");
 	X509 *x = X509_new();
 	X509_NAME *n = NULL;
 	FILE *f = NULL;
@@ -130,7 +130,7 @@ static int local_key(const char *key_path, const char *crt_path)
 					(const unsigned char *)"syncro-local",
 					-1, -1, 0) ||
 		!X509_set_issuer_name(x, n) || !X509_set_pubkey(x, k) ||
-		!X509_sign(x, k, EVP_sha256()))
+		!X509_sign(x, k, EVP_sha384()))
 		goto out;
 	f = fopen(key_path, "w");
 	if (!f || !PEM_write_PrivateKey(f, k, NULL, NULL, 0, NULL, NULL) ||
