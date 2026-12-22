@@ -18,6 +18,12 @@ OPTEE_OS_MAKE_OPTS += CFG_CORE_HUK_SUBKEY_COMPAT=n
 # Requires optee_os #8387
 OPTEE_OS_MAKE_OPTS += CFG_INSECURE=n
 
+# Replaces dbl-buildroot's git describe (U-Boot version, expected-bl33-version),
+# which is "unknown" in nix builds
+ifneq ($(call qstrip,$(BR2_PACKAGE_SYNCRO_BL33_VERSION)),)
+DBL_MP13X_VERSION := $(call qstrip,$(BR2_PACKAGE_SYNCRO_BL33_VERSION))
+endif
+
 # Programmer FIP with NAND OTP bring-up
 # Runs after dbl-buildroot's UBOOT_DBL_MP13X_DEFAULT_ENV and appends
 ifeq ($(BR2_PACKAGE_DBL_SERVICE),y)

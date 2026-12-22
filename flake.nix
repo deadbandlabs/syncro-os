@@ -44,6 +44,20 @@
         echo 'BUILD_ID=${buildId}' >>$out/usr/lib/os-release
       '';
 
+      # dbl-buildroot commit for the U-Boot version, nix has no .git to describe
+      # pre-commit rev = submodule SHA (from dbl-buildroot-pinned-shas hook)
+      dblRev = builtins.match ".*/dbl-buildroot\n +rev: ([0-9a-f]{7})[0-9a-f]{33}\n.*" (
+        builtins.readFile ./.pre-commit-config.yaml
+      );
+      configFragment =
+        if dblRev == null then
+          throw "no dbl-buildroot rev in .pre-commit-config.yaml"
+        else
+          pkgs.writeText "syncro-os.fragment" ''
+            ${builtins.readFile ./overlay/syncro-os.fragment}
+            BR2_PACKAGE_SYNCRO_BL33_VERSION="${builtins.head dblRev}"
+          '';
+
       # syncro-apps CI artifact overlays.json (publish-overlays)
       prebuilt = builtins.fromJSON (builtins.readFile ./syncro-apps.json);
       apps = builtins.attrNames prebuilt.overlays;
@@ -74,7 +88,7 @@
           name = "syncro-os";
           board = "myc-yf135";
           extraExternalSrcs = [ ./overlay ];
-          configFragment = ./overlay/syncro-os.fragment;
+          inherit configFragment;
           # Debug-only additions, used by `make debug` and `nix build .#debug`
           configFragmentDebug = ./overlay/syncro-os-debug.fragment;
           # Project-local lock covering overlay-selected packages (e.g. sdl2)

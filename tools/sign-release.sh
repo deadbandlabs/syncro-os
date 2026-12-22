@@ -8,8 +8,11 @@
 # Run in nix develop .#sign
 #
 # USAGE:
-#   tools/sign-release.sh [--insecure-test-keys] images [--build DIR] OUT_DIR
-#     Copies DIR/images (default output/release) to OUT_DIR, then signs:
+#   tools/sign-release.sh [--insecure-test-keys] images [--build DIR]
+#       [--images DIR] OUT_DIR
+#     --build: Buildroot output dir, for tools and config (default output/release)
+#     --images: images to sign, e.g. the CI artifact (default: from --build)
+#     Copies images to OUT_DIR, then signs as below:
 #       rootfs.img FIT                      key 01 (rebuilds rootfs.ubi)
 #       manifest.blob                       key 03 (hashes of FSBL, fip.bin,
 #                                           fip-programmer.bin)
@@ -153,9 +156,11 @@ check_fip() {
 
 cmd_images() {
   build=$TOP/output/release
+  local images=
   while [ $# -gt 1 ]; do
     case $1 in
       --build) build=$2 ;;
+      --images) images=$2 ;;
       *) usage ;;
     esac
     shift 2
@@ -168,20 +173,21 @@ cmd_images() {
   [ -f "$build/.config" ] || die "$build is not a Buildroot output dir"
   [ -e "$out" ] && die "$out exists, pick a new OUT_DIR"
   build=$(cd "$build" && pwd)
+  images=$(cd "${images:-$build/images}" && pwd) || die "no images dir"
   build_path
 
   # NB: never sign debug artifacts with release keys
   local keys
-  keys=$(fdtget -l "$build/images/u-boot.dtb" /signature)
+  keys=$(fdtget -l "$images/u-boot.dtb" /signature)
   grep -qx "key-$FIT_KEYNAME" <<<"$keys" || die "u-boot.dtb lacks key-$FIT_KEYNAME"
   if [ "$test_keys" = 0 ]; then
     grep -q 'uboot-debug' <<<"$(br_opt BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES)" &&
       die "refusing: $build is a debug build"
     grep -q insecure-test-key <<<"$keys" && die "refused: u-boot.dtb trusts insecure test key"
-    check_fip "$build/images/fip.bin" "$work/fip"
-    check_fip "$build/images/fip-programmer.bin" "$work/fip-programmer"
+    check_fip "$images/fip.bin" "$work/fip"
+    check_fip "$images/fip-programmer.bin" "$work/fip-programmer"
     local ver tags
-    ver=$(rootfs_version "$build/images")
+    ver=$(rootfs_version "$images")
     tags=$(git -C "$TOP" tag --points-at HEAD --list 'v*')
     if [ -n "$tags" ]; then
       printf '%s\n' "$tags" | grep -qx "v$ver" ||
@@ -194,7 +200,7 @@ cmd_images() {
 
   mkdir -p "$out"
   out=$(cd "$out" && pwd)
-  cp -a "$build/images/." "$out/"
+  cp -a "$images/." "$out/"
 
   # 1. FIT in rootfs.img (self-checks against u-boot.dtb)
   "$BOARD/sign-rootimg.sh" ${FIT_ENGINE:+-N "$FIT_ENGINE"} \
@@ -211,7 +217,7 @@ cmd_images() {
   sed "s;BR2_ROOTFS_UBIFS_PATH;$out/rootfs.ubifs;;s;BINARIES_DIR;$out;" "$cfg" >"$out/.ubinize.cfg"
   sub=$(br_opt BR2_TARGET_ROOTFS_UBI_SUBSIZE)
   # Keep the build's image sequence number (EC header bytes 24-27, random per run)
-  seq=$(od -An -tu4 --endian=big -j24 -N4 "$build/images/rootfs.ubi" | tr -d ' ')
+  seq=$(od -An -tu4 --endian=big -j24 -N4 "$images/rootfs.ubi" | tr -d ' ')
   # shellcheck disable=SC2046
   ubinize -Q "$seq" -o "$out/rootfs.ubi" -m "$(br_opt BR2_TARGET_ROOTFS_UBIFS_MINIOSIZE)" \
     -p "$(br_opt BR2_TARGET_ROOTFS_UBI_PEBSIZE)" $([ "$sub" != 0 ] && echo "-s $sub") \
