@@ -1,0 +1,62 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# syncro-log: persistent journal for support, keep across reboots
+#
+# Creating /var/log/journal enables persistence (journald.conf.d/syncro.conf)
+# on/off are refused in a consent session (dbl.consent=1) due to /var in RAM
+#
+# USAGE:
+#   syncro-log export OUT   write the whole journal (all boots) as text to OUT
+#   syncro-log status       print on or off
+#   syncro-log on | off     keep the journal across reboots or RAM only
+# /ENDUSAGE
+
+set -eu
+
+usage() {
+  sed -n '/^# \/ENDUSAGE/q; /^# USAGE:/,$s/^# \{0,1\}//p' "$0" >&2
+  exit 2
+}
+
+fail() {
+  echo "syncro-log: $*" >&2
+  exit 1
+}
+
+JOURNAL=/var/log/journal
+
+[ $# -ge 1 ] || usage
+case $1 in
+  export)
+    [ $# -eq 2 ] || usage
+    out=$2
+    tmp=$out.tmp.$$
+    trap 'rm -f "$tmp"' EXIT
+    journalctl --no-pager -o short-monotonic >"$tmp" || fail "cannot export journal"
+    mv "$tmp" "$out"
+    echo "syncro-log: exported $out"
+    ;;
+  status)
+    [ $# -eq 1 ] || usage
+    if [ -d "$JOURNAL" ]; then echo on; else echo off; fi
+    ;;
+  on | off)
+    [ $# -eq 1 ] || usage
+    if grep -qw 'dbl\.consent=1' /proc/cmdline; then
+      fail "$1 refused in consent: /var in RAM"
+    fi
+    if [ "$1" = on ]; then
+      mkdir -p "$JOURNAL"
+      journalctl --flush
+      echo "syncro-log: persistent journal on"
+    else
+      if [ -d "$JOURNAL" ]; then
+        journalctl --relinquish-var
+        rm -rf "$JOURNAL"
+      fi
+      echo "syncro-log: persistent journal off"
+    fi
+    ;;
+  *) usage ;;
+esac

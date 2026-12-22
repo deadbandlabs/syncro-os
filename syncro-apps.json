@@ -1,14 +1,14 @@
 {
-  "rev": "e643c87",
+  "rev": "8a2bbc7",
   "sdk": "/nix/store/klp270ngnvkqd9hrx6h3sq53535by7kh-myc-yf135-toolchain-sdk",
   "overlays": {
     "cogbox": {
-      "fromPath": "/nix/store/7snn58a1f0y9bdk2p00y9cnkfa0yrjwi-syncro-rootfs-overlay-cogbox",
-      "toPath": "/nix/store/gfw951vrmax4b7j8ad7lw40078zz0b65-syncro-rootfs-overlay-cogbox"
+      "fromPath": "/nix/store/rw53yjcgd8if3ygr9qwyyb7hnyi3r8sp-syncro-rootfs-overlay-cogbox",
+      "toPath": "/nix/store/kbv3smzkd3pi628m4c2nfsh75g7pwaib-syncro-rootfs-overlay-cogbox"
     },
     "tierod": {
-      "fromPath": "/nix/store/8xwchss7qhszrkicds5ccymh44wzkx16-syncro-rootfs-overlay-tierod",
-      "toPath": "/nix/store/iyr84gp1mwa432n8w8nx613b9v5yfhdi-syncro-rootfs-overlay-tierod"
+      "fromPath": "/nix/store/d0bgzqrq7s585dimdw637gfl8skm9ncf-syncro-rootfs-overlay-tierod",
+      "toPath": "/nix/store/i1zqmp3z9n66fn6bad38nqxmf33mwvhc-syncro-rootfs-overlay-tierod"
     }
   }
 }

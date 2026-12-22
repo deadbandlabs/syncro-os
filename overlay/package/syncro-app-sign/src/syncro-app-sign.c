@@ -19,13 +19,18 @@
  *                                         (NOINTERN|NOVERIFY), no TA
  *   syncro-app-sign check-cert CERT       app creator certificate: one PEM
  *                                         X.509, P-384 key, no TA
- * Exit: 0 ok, 2 no press within the timeout, 1 error (verify: no match)
+ * Exit: 0 ok, 2 no press within the timeout, 1 error or cancelled (SIGINT,
+ * SIGTERM, SIGHUP on verity/press; verify: no match)
  */
 #include <dirent.h>
+#include <pthread.h>
+#include <signal.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <openssl/ec.h>
 #include <openssl/evp.h>
 #include <openssl/obj_mac.h>
@@ -36,6 +41,35 @@
 #include <tee_client_api.h>
 
 static const TEEC_UUID uuid = SYNCRO_APP_UUID;
+static atomic_int cancelled;
+static atomic_int invoking;
+
+/* TEEC_RequestCancellation takes a mutex, wait for the signal here */
+static void *cancel_thread(void *arg)
+{
+	TEEC_Operation *op = arg;
+	sigset_t set;
+	int sig;
+
+	sigemptyset(&set);
+	sigaddset(&set, SIGINT);
+	sigaddset(&set, SIGTERM);
+	sigaddset(&set, SIGHUP);
+	/* Main sends SIGUSR1 to stop the wait when the invoke returns */
+	sigaddset(&set, SIGUSR1);
+	if (sigwait(&set, &sig))
+		return NULL;
+	if (sig == SIGUSR1)
+		return NULL;
+	atomic_store(&cancelled, 1);
+	while (atomic_load(&invoking)) {
+		struct timespec ts = { .tv_nsec = 100000000 };
+
+		TEEC_RequestCancellation(op);
+		nanosleep(&ts, NULL);
+	}
+	return NULL;
+}
 
 static int usage(void)
 {
@@ -287,6 +321,10 @@ int main(int argc, char **argv)
 	TEEC_Result res = TEEC_ERROR_GENERIC;
 	uint32_t cmd = 0;
 	const char *path = NULL;
+	pthread_t cancel_tid;
+	sigset_t sigs;
+	int cancel = 0;
+	int cancel_started = 0;
 	int rc = 1;
 
 	if (argc == 4 && !strcmp(argv[1], "local-key"))
@@ -323,6 +361,20 @@ int main(int argc, char **argv)
 		return usage();
 	}
 
+	cancel = cmd == SYNCRO_APP_CMD_SIGN_VERITY ||
+		 cmd == SYNCRO_APP_CMD_PRESS;
+	if (cancel) {
+		sigemptyset(&sigs);
+		sigaddset(&sigs, SIGINT);
+		sigaddset(&sigs, SIGTERM);
+		sigaddset(&sigs, SIGHUP);
+		sigaddset(&sigs, SIGUSR1);
+		if (pthread_sigmask(SIG_BLOCK, &sigs, NULL)) {
+			fprintf(stderr, "syncro-app-sign: cannot block signals\n");
+			return 1;
+		}
+	}
+
 	res = TEEC_InitializeContext(NULL, &ctx);
 	if (res) {
 		fprintf(stderr, "syncro-app-sign: TEE context: 0x%08x\n", res);
@@ -336,8 +388,25 @@ int main(int argc, char **argv)
 	}
 	if (cmd != SYNCRO_APP_CMD_CERT)
 		fprintf(stderr, "press the button\n");
+	if (cancel) {
+		atomic_store(&invoking, 1);
+		if (pthread_create(&cancel_tid, NULL, cancel_thread, &op)) {
+			fprintf(stderr, "syncro-app-sign: cancel thread failed\n");
+			TEEC_CloseSession(&sess);
+			goto out_ctx;
+		}
+		cancel_started = 1;
+	}
 	res = TEEC_InvokeCommand(&sess, cmd, &op, &origin);
-	if (res == SYNCRO_APP_ERROR_TIMEOUT) {
+	if (cancel_started) {
+		atomic_store(&invoking, 0);
+		pthread_kill(cancel_tid, SIGUSR1);
+		pthread_join(cancel_tid, NULL);
+	}
+	if (cancel && atomic_load(&cancelled)) {
+		fprintf(stderr, "syncro-app-sign: cancelled\n");
+		rc = 1;
+	} else if (res == SYNCRO_APP_ERROR_TIMEOUT) {
 		fprintf(stderr, "syncro-app-sign: no button press\n");
 		rc = 2;
 	} else if (res) {

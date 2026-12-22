@@ -52,7 +52,7 @@ if ! grep -q 'dbl\.consent=1' /proc/cmdline; then
   touch /mnt/overlay/factory-reset
   sync
   # Delayed so caller can report back
-  systemd-run --on-active=2s /bin/systemctl reboot
+  systemd-run --quiet --on-active=2s --timer-property=AccuracySec=100ms /bin/systemctl reboot
   echo "reset on reboot"
   exit 0
 fi
@@ -63,7 +63,7 @@ mount -t ubifs -o noexec,nosuid,nodev ubi0:overlay "$MNT"
 find "$MNT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 sync
 umount "$MNT"
-fw_setenv dev_bootcmd
+fw_setenv dev_bootcmd >/dev/null
 dbl-bootid erase apptrust
 dbl-bootid erase devflag
 echo "reset, power cycle to finish"

@@ -23,6 +23,7 @@
  * Verity root hash signature: PKCS#7 signedData, detached, no signed
  * attributes, over the lowercase hex root hash (systemd-repart format)
  * Waits for a new SW3 press first (SYNCRO_APP_PRESS_MS)
+ * TEE_ERROR_CANCEL if cancelled
  * [in]  memref[0]: root hash, 32 bytes (SHA-256 verity)
  * [out] memref[1]: PKCS#7 DER (SYNCRO_APP_P7_MAX)
  */
@@ -30,7 +31,7 @@
 
 /*
  * User approval only: waits for a new SW3 press (SYNCRO_APP_PRESS_MS)
- * TEE_SUCCESS = pressed. No parameters, no signature, unit key not used
+ * TEE_SUCCESS = pressed, TEE_ERROR_CANCEL = cancelled. No parameters, unit key not used
  */
 #define SYNCRO_APP_CMD_PRESS 2
 

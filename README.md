@@ -35,6 +35,11 @@ nix build .#debug          # hermetic debug image
 
 Release images must be re-signed before flashing.
 
+Versions are set in `overlay/rootfs-overlay/usr/lib/os-release`:
+
+- `VERSION_ID`: update per release and tag the commit `v<VERSION_ID>`. Rootfs bundles must have the same version. Downgrades are refused without approval.
+- `SYSEXT_LEVEL`: update when the app ABI changes. Apps must match `ID` and `SYSEXT_LEVEL`.
+
 ## Apps
 
 Device-side software (cogbox, tierod) is installed as an app on top of the OS image, as a signed sysext image delivered via RAUC. Only one app is active at a time, replaced on installation. The OS ships `xferd` for device management and a built-in app as a backup/default. Packaging lives in syncro-apps.

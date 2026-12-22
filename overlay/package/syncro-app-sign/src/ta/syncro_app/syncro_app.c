@@ -212,7 +212,8 @@ static int write_p7(uint8_t *buf, size_t size, const mbedtls_x509_crt *c,
 }
 
 /*
- * Waits for a new SW3 press, TEE_ERROR_TIMEOUT after SYNCRO_APP_PRESS_MS.
+ * Waits for a new SW3 press, TEE_ERROR_TIMEOUT after SYNCRO_APP_PRESS_MS,
+ * TEE_ERROR_CANCEL if the client cancels.
  * Requires user-presence and user-indicator PTAs. Closing sessions ends both.
  */
 static TEE_Result wait_presence(void)
@@ -250,15 +251,19 @@ static TEE_Result wait_presence(void)
 						  TEE_PARAM_TYPE_NONE),
 				  p, NULL);
 	/* PTA ends the request on a press or timeout */
+	TEE_UnmaskCancellation();
 	while (!res) {
 		res = TEE_InvokeTACommand(s, TEE_TIMEOUT_INFINITE,
 					  PTA_USER_PRESENCE_CMD_POLL, none,
 					  p, NULL);
 		if (res != TEE_ERROR_NO_DATA)
 			break;
-		TEE_Wait(POLL_MS);
+		res = TEE_Wait(POLL_MS);
+		if (res == TEE_ERROR_CANCEL)
+			break;
 		res = TEE_SUCCESS;
 	}
+	TEE_MaskCancellation();
 	TEE_CloseTASession(s);
 	TEE_CloseTASession(ind);
 	return res;

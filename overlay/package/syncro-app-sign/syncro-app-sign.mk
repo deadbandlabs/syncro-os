@@ -11,7 +11,7 @@ SYNCRO_APP_SIGN_DEPENDENCIES = optee-client openssl
 define SYNCRO_APP_SIGN_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) $(TARGET_LDFLAGS) -Wall -Wextra \
 		-I$(@D)/ta/syncro_app -o $(@D)/syncro-app-sign \
-		$(@D)/syncro-app-sign.c -lteec -lcrypto
+		$(@D)/syncro-app-sign.c -pthread -lteec -lcrypto
 endef
 
 define SYNCRO_APP_SIGN_INSTALL_TARGET_CMDS

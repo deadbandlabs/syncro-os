@@ -31,6 +31,7 @@ path = [
   "overlay/package/Config.in",
   "overlay/keys/*",
   "overlay/board/app-repart.d/*",
+  "overlay/rootfs-overlay/usr/lib/os-release",
 ]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Deadband Inc."
