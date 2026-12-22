@@ -37,6 +37,8 @@ extra-experimental-features = fetch-closure
 endef
 export NIX_CONFIG := $(NIX_CONFIG_FETCH_CLOSURE)
 endif
+# BUILD_ID (commit) in os-release
+DBL_BR_NIX_ROOTFS_OVERLAYS += build-id-overlay
 
 include modules/dbl-buildroot/support/parent.mk
 

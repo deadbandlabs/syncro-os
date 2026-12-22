@@ -39,6 +39,7 @@ Versions are set in `overlay/rootfs-overlay/usr/lib/os-release`:
 
 - `VERSION_ID`: update per release and tag the commit `v<VERSION_ID>`. Rootfs bundles must have the same version. Downgrades are refused without approval.
 - `SYSEXT_LEVEL`: update when the app ABI changes. Apps must match `ID` and `SYSEXT_LEVEL`.
+- `BUILD_ID`: commit, added by the build (`-dirty` with uncommitted changes).
 
 ## Apps
 

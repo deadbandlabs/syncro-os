@@ -23,7 +23,7 @@
   };
 
   outputs =
-    { syncro-apps, ... }:
+    { self, syncro-apps, ... }:
     let
       system = "x86_64-linux";
       # dbl-buildroot's nixpkgs pin, the one the image build uses. `<app>-overlay`
@@ -36,6 +36,13 @@
       # Any syncro-apps.json overlay name, image-<app> / <app>-overlay below
       # Debug CI takes APP from the Makefile, keep both in sync
       defaultApp = "cogbox";
+
+      # os-release with the commit as BUILD_ID, stacked over rootfs-overlay
+      buildId = if self ? shortRev then self.shortRev else self.dirtyShortRev or "dirty";
+      buildIdOverlay = pkgs.runCommand "syncro-build-id-overlay" { } ''
+        install -Dm644 ${./overlay/rootfs-overlay/usr/lib/os-release} $out/usr/lib/os-release
+        echo 'BUILD_ID=${buildId}' >>$out/usr/lib/os-release
+      '';
 
       # syncro-apps CI artifact overlays.json (publish-overlays)
       prebuilt = builtins.fromJSON (builtins.readFile ./syncro-apps.json);
@@ -73,9 +80,10 @@
           # Project-local lock covering overlay-selected packages (e.g. sdl2)
           # Regenerate with `make nix-lock`
           lockfile = ./buildroot.lock;
-          # Inject xferd + the built-in app into the rootfs
+          # Inject xferd + the built-in app and BUILD_ID into the rootfs
           extraRootfsOverlays = { sdk, pkgs }: [
             (if src then srcOverlay { inherit sdk app; } else prebuiltOverlay app)
+            buildIdOverlay
           ];
         };
 
@@ -111,7 +119,11 @@
       };
       packages = project.packages // {
         ${system} =
-          project.packages.${system} // pkgs.lib.foldl' (acc: app: acc // appPackages.${app}) { } apps;
+          project.packages.${system}
+          // pkgs.lib.foldl' (acc: app: acc // appPackages.${app}) { } apps
+          // {
+            build-id-overlay = buildIdOverlay;
+          };
       };
     };
 }
