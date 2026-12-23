@@ -250,10 +250,18 @@
 	status = "disabled";
 };
 
-/* Dev-mode flag cell: "DEV1" at 0xe0 = on */
+/*
+ * Parent EEPROM cells
+ * apptrust: pinned app creator certs (syncro-apptrust)
+ * devflag: "DEV1" at 0xe0 = dev-mode on
+ */
 &i2c3 {
 	eeprom@50 {
 		nvmem-layout {
+			apptrust@80 {
+				reg = <0x80 0x58>;
+			};
+
 			devflag@e0 {
 				reg = <0xe0 0x4>;
 			};

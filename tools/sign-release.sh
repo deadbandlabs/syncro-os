@@ -8,23 +8,29 @@
 # Run in nix develop .#sign
 #
 # USAGE:
-#   tools/sign-release.sh [--insecure-test-keys] images [--build DIR] OUT_DIR
-#     Copies DIR/images (default output/release) to OUT_DIR, then signs:
+#   tools/sign-release.sh [--insecure-test-keys] images [--build DIR]
+#       [--images DIR] OUT_DIR
+#     --build: Buildroot output dir, for tools and config (default output/release)
+#     --images: images to sign, e.g. the CI artifact (default: from --build)
+#     Copies images to OUT_DIR, then signs as below:
 #       rootfs.img FIT                      key 01 (rebuilds rootfs.ubi)
 #       manifest.blob                       key 03 (hashes of FSBL, fip.bin,
 #                                           fip-programmer.bin)
 #     FIP certificates remain test-key signed until each unit's unitkey TA
 #     re-signs them for this manifest (dbl-provision install-fip, sign)
 #     Writes OUT_DIR/SIGNED and OUT_DIR/SHA256SUMS
-#   tools/sign-release.sh [--insecure-test-keys] bundle --contents LIST --version V
+#   tools/sign-release.sh [--insecure-test-keys] bundle --contents LIST [--version V]
 #       [--images DIR] [--app-tree DIR] OUT.raucb
 #     LIST: comma-separated rootfs, fip, fsbl, app (e.g. rootfs,fip)
 #       rootfs, fip, fsbl: from an OUT_DIR made by `images`, given with --images
 #         (fip, fsbl also bundle manifest.blob)
+#       --version defaults to VERSION_ID in the rootfs os-release and must
+#         match it when rootfs is in LIST; required without rootfs
 #       fsbl: installs in a consent session only (dbl-provision update-fsbl),
 #         not with rootfs or app
 #       app: sysext image built from --app-tree (usr/ only, overlay/board/app-repart.d)
 #     Bundle and app image signed with key 01
+#     images with real keys checks that VERSION_ID matches a v* tag at HEAD
 # /ENDUSAGE
 set -euo pipefail
 
@@ -120,11 +126,41 @@ build_path() {
   done
 }
 
+# VERSION_ID from usr/lib/os-release in $1/rootfs.squashfs
+rootfs_version() {
+  local v
+  command -v unsquashfs >/dev/null || die "unsquashfs not found (nix develop .#sign)"
+  v=$(unsquashfs -cat "$1/rootfs.squashfs" usr/lib/os-release 2>/dev/null |
+    sed -n 's/^VERSION_ID=//p' | tail -n1 | sed "s/^[\"']//;s/[\"']\$//")
+  [ -n "$v" ] || die "$1/rootfs.squashfs: no VERSION_ID in usr/lib/os-release"
+  printf '%s\n' "$v"
+}
+
+# FIP $1: the U-Boot dtb in nt-fw must trust only the release key
+check_fip() {
+  local fip=$1 work=$2 nt=$2/nt off size keys saw=0 magic
+  mkdir -p "$work"
+  magic=$(printf '\320\015\376\355')
+  fiptool unpack --nt-fw "$nt" "$fip" >/dev/null || die "$fip: cannot unpack"
+  while IFS= read -r off; do
+    size=$(od -An -tu4 --endian=big -j$((off + 4)) -N4 "$nt" | tr -d ' ')
+    [ $((off + size)) -le "$(stat -c %s "$nt")" ] || continue
+    dd if="$nt" of="$work.dtb" bs=1 skip="$off" count="$size" status=none
+    keys=$(fdtget -l "$work.dtb" /signature 2>/dev/null) || continue
+    grep -q insecure-test-key <<<"$keys" &&
+      die "$fip: U-Boot device tree trusts insecure test key"
+    grep -qx "key-$FIT_KEYNAME" <<<"$keys" && saw=1
+  done < <(LC_ALL=C grep -abo "$magic" "$nt" | cut -d: -f1)
+  [ "$saw" = 1 ] || die "$fip: no U-Boot device tree with key-$FIT_KEYNAME"
+}
+
 cmd_images() {
   build=$TOP/output/release
+  local images=
   while [ $# -gt 1 ]; do
     case $1 in
       --build) build=$2 ;;
+      --images) images=$2 ;;
       *) usage ;;
     esac
     shift 2
@@ -137,22 +173,34 @@ cmd_images() {
   [ -f "$build/.config" ] || die "$build is not a Buildroot output dir"
   [ -e "$out" ] && die "$out exists, pick a new OUT_DIR"
   build=$(cd "$build" && pwd)
+  images=$(cd "${images:-$build/images}" && pwd) || die "no images dir"
   build_path
-  check_hsm manifest
 
   # NB: never sign debug artifacts with release keys
   local keys
-  keys=$(fdtget -l "$build/images/u-boot.dtb" /signature)
+  keys=$(fdtget -l "$images/u-boot.dtb" /signature)
   grep -qx "key-$FIT_KEYNAME" <<<"$keys" || die "u-boot.dtb lacks key-$FIT_KEYNAME"
   if [ "$test_keys" = 0 ]; then
     grep -q 'uboot-debug' <<<"$(br_opt BR2_TARGET_UBOOT_CONFIG_FRAGMENT_FILES)" &&
       die "refusing: $build is a debug build"
     grep -q insecure-test-key <<<"$keys" && die "refused: u-boot.dtb trusts insecure test key"
+    check_fip "$images/fip.bin" "$work/fip"
+    check_fip "$images/fip-programmer.bin" "$work/fip-programmer"
+    local ver tags
+    ver=$(rootfs_version "$images")
+    tags=$(git -C "$TOP" tag --points-at HEAD --list 'v*')
+    if [ -n "$tags" ]; then
+      printf '%s\n' "$tags" | grep -qx "v$ver" ||
+        die "VERSION_ID $ver matches no tag at HEAD"
+    else
+      echo "sign-release: untagged build (VERSION_ID $ver)" >&2
+    fi
   fi
+  check_hsm manifest
 
   mkdir -p "$out"
   out=$(cd "$out" && pwd)
-  cp -a "$build/images/." "$out/"
+  cp -a "$images/." "$out/"
 
   # 1. FIT in rootfs.img (self-checks against u-boot.dtb)
   "$BOARD/sign-rootimg.sh" ${FIT_ENGINE:+-N "$FIT_ENGINE"} \
@@ -169,7 +217,7 @@ cmd_images() {
   sed "s;BR2_ROOTFS_UBIFS_PATH;$out/rootfs.ubifs;;s;BINARIES_DIR;$out;" "$cfg" >"$out/.ubinize.cfg"
   sub=$(br_opt BR2_TARGET_ROOTFS_UBI_SUBSIZE)
   # Keep the build's image sequence number (EC header bytes 24-27, random per run)
-  seq=$(od -An -tu4 --endian=big -j24 -N4 "$build/images/rootfs.ubi" | tr -d ' ')
+  seq=$(od -An -tu4 --endian=big -j24 -N4 "$images/rootfs.ubi" | tr -d ' ')
   # shellcheck disable=SC2046
   ubinize -Q "$seq" -o "$out/rootfs.ubi" -m "$(br_opt BR2_TARGET_ROOTFS_UBIFS_MINIOSIZE)" \
     -p "$(br_opt BR2_TARGET_ROOTFS_UBI_PEBSIZE)" $([ "$sub" != 0 ] && echo "-s $sub") \
@@ -208,13 +256,12 @@ cmd_bundle() {
     esac
     shift 2
   done
-  [ $# -eq 1 ] && [ -n "$contents" ] && [ -n "$version" ] || usage
+  [ $# -eq 1 ] && [ -n "$contents" ] || usage
   out=$1
   [ -e "$out" ] && die "$out exists"
   for t in rauc mksquashfs openssl; do
     command -v "$t" >/dev/null || die "$t not found"
   done
-  check_hsm
 
   local want_rootfs=0 want_fip=0 want_fsbl=0 want_app=0 c
   for c in ${contents//,/ }; do
@@ -230,6 +277,24 @@ cmd_bundle() {
   [ "$want_fsbl" = 0 ] || [ $((want_rootfs + want_app)) = 0 ] ||
     die "fsbl installs in a consent session, rootfs and app in a stock boot: separate bundles"
 
+  if [ $((want_rootfs + want_fip + want_fsbl)) -gt 0 ]; then
+    [ -n "$images" ] || die "--images required for rootfs/fip/fsbl"
+    [ "$(cat "$images/SIGNED" 2>/dev/null)" = "$SIGNED_WITH" ] ||
+      die "$images is not an images dir signed with $SIGNED_WITH"
+    (cd "$images" && sha256sum --quiet -c SHA256SUMS) || die "$images does not match its SHA256SUMS"
+  fi
+  if [ "$want_rootfs" = 1 ]; then
+    local v
+    v=$(rootfs_version "$images")
+    if [ -z "$version" ]; then
+      version=$v
+    elif [ "$version" != "$v" ]; then
+      die "--version $version does not match rootfs VERSION_ID $v"
+    fi
+  fi
+  [ -n "$version" ] || usage
+  check_hsm
+
   local work
   work=$(mktemp -d)
   # shellcheck disable=SC2064
@@ -239,12 +304,6 @@ cmd_bundle() {
     printf '[update]\ncompatible=%s\nversion=%s\n\n[bundle]\nformat=verity\n' "$COMPATIBLE" "$version"
   } >"$work/bundle/manifest.raucm"
 
-  if [ $((want_rootfs + want_fip + want_fsbl)) -gt 0 ]; then
-    [ -n "$images" ] || die "--images required for rootfs/fip/fsbl"
-    [ "$(cat "$images/SIGNED" 2>/dev/null)" = "$SIGNED_WITH" ] ||
-      die "$images is not an images dir signed with $SIGNED_WITH"
-    (cd "$images" && sha256sum --quiet -c SHA256SUMS) || die "$images does not match its SHA256SUMS"
-  fi
   if [ "$want_rootfs" = 1 ]; then
     cp "$images/rootfs.img" "$work/bundle/rootfs.img"
     printf '\n[image.rootfs]\nfilename=rootfs.img\n' >>"$work/bundle/manifest.raucm"

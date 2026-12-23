@@ -14,6 +14,8 @@
  *   STEP: arm:MS   ARM with a lifetime of MS
  *         poll     one POLL
  *         disarm   DISARM
+ *         ind:on   user indicator ACTIVATE
+ *         ind:off  user indicator DEACTIVATE
  *         sleep:MS sleep MS in the CLI, no PTA call
  *         hold     wait for Enter on stdin (keeps the session open)
  *   Exit status: 0 if every step ran (whatever the results), 1 on usage or
@@ -63,7 +65,7 @@ static unsigned long parse_ms(const char *s)
 static void sleep_ms(unsigned long ms)
 {
 	struct timespec ts = { .tv_sec = ms / 1000,
-			       .tv_nsec = (ms % 1000) * 1000000 };
+				   .tv_nsec = (ms % 1000) * 1000000 };
 
 	nanosleep(&ts, NULL);
 }
@@ -106,6 +108,10 @@ static int run_steps(TEEC_Session *sess, int n, char *steps[])
 			res = invoke(sess, PRESENCE_TEST_CMD_POLL, 0);
 		} else if (!strcmp(s, "disarm")) {
 			res = invoke(sess, PRESENCE_TEST_CMD_DISARM, 0);
+		} else if (!strcmp(s, "ind:on")) {
+			res = invoke(sess, PRESENCE_TEST_CMD_IND_ON, 0);
+		} else if (!strcmp(s, "ind:off")) {
+			res = invoke(sess, PRESENCE_TEST_CMD_IND_OFF, 0);
 		} else if (!strncmp(s, "sleep:", 6) && (ms = parse_ms(s + 6))) {
 			sleep_ms(ms);
 			printf("%s\n", s);
@@ -142,7 +148,7 @@ static int run_wait(TEEC_Session *sess, unsigned long timeout_ms)
 
 	res = TEEC_InvokeCommand(sess, PRESENCE_TEST_CMD_WAIT, &op, &origin);
 	printf("result %#x %s origin %u polls %u\n", res, res_name(res), origin,
-	       op.params[1].value.a);
+		   op.params[1].value.a);
 
 	if (res == TEEC_SUCCESS) {
 		printf("pressed\n");
@@ -169,7 +175,7 @@ int main(int argc, char *argv[])
 	if (steps ? argc < 3 : argc > 2) {
 		fprintf(stderr, "usage: presence-test [TIMEOUT_MS]\n"
 			"       presence-test steps arm:MS|poll|disarm|"
-			"sleep:MS|hold...\n");
+			"ind:on|ind:off|sleep:MS|hold...\n");
 		return 1;
 	}
 	if (!steps && argc == 2) {
@@ -187,7 +193,7 @@ int main(int argc, char *argv[])
 		return 1;
 	}
 	res = TEEC_OpenSession(&ctx, &sess, &uuid, TEEC_LOGIN_PUBLIC, NULL,
-			       NULL, &origin);
+				   NULL, &origin);
 	if (res != TEEC_SUCCESS) {
 		fprintf(stderr, "presence-test: open TA: %#x origin %u\n",
 			res, origin);

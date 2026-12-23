@@ -1,0 +1,259 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# syncro-app-install: install a RAUC bundle
+#
+# Signed by:
+#   DBL release     installed as-is (OS or app)
+#   pinned creator  app only, no button press
+#   anyone else     app only, unit-signed after SW3 press
+# App only: app image is rebuilt into a local bundle, the rest is dropped
+#
+# A rootfs older than the running OS needs DBL_ALLOW_DOWNGRADE=1
+# DBL_ALLOW_DOWNGRADE=1 requires SW3 press (DBL release bundles)
+#
+# USAGE:
+#   syncro-app-install [--reboot] BUNDLE
+#                       --reboot: reboot after a successful OS install
+#   syncro-app-install --cancel
+#                       stop an install waiting for SW3 press
+# /ENDUSAGE
+
+set -eu
+
+usage() {
+  sed -n '/^# \/ENDUSAGE/q; /^# USAGE:/,$s/^# \{0,1\}//p' "$0" >&2
+  exit 2
+}
+
+fail() {
+  echo "syncro-app-install: $*" >&2
+  exit 1
+}
+
+KEYRING=/etc/rauc/keyring.pem
+# Staged verity certs (creators + unit)
+VERITY=/run/verity.d
+STATE=/run/syncro-app-install
+# STATE/rebooting: reboot pending, read by the host daemon
+HOLD=/run/userbtn/hold.d/syncro-app-install
+# Root hash in the sig partition JSON, systemd reads up to the first NUL
+SIG_MAX=16384
+
+reboot=0
+case ${1-} in
+  --cancel)
+    [ $# -eq 1 ] || usage
+    [ -e "$STATE/waiting-button" ] || fail "no install is waiting the button"
+    touch "$STATE/cancel"
+    exit 0
+    ;;
+  --reboot)
+    reboot=1
+    shift
+    ;;
+esac
+[ $# -eq 1 ] || usage
+bundle=$1
+[ -f "$bundle" ] || fail "$bundle: no such file"
+rm -f "$STATE/rebooting"
+
+work=
+mnt=
+signer=
+cleanup() {
+  if [ -n "$signer" ]; then
+    kill "$signer" 2>/dev/null || true
+    wait "$signer" 2>/dev/null || true
+    signer=
+  fi
+  rm -f "$HOLD" "$STATE/waiting-button"
+  [ -z "$mnt" ] || umount "$mnt" 2>/dev/null || true
+  [ -z "$work" ] || rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+app_only() {
+  [ "$(grep -c '^\[image\.' "$1")" -eq 1 ] &&
+    grep -qx '\[image\.apps/app\]' "$1" &&
+    ! grep -q '^\[hooks\]\|^\[handler\]\|^hooks=' "$1"
+}
+
+# Run $@ (syncro-app-sign, waits for SW3), stopped by --cancel
+# HOLD: SW3 does not cycle the USB mode (userbtn-default)
+wait_press() {
+  mkdir -p "$STATE" "${HOLD%/*}"
+  rm -f "$STATE/cancel"
+  echo "$$" >"$HOLD"
+  touch "$STATE/waiting-button"
+  "$@" &
+  signer=$!
+  while kill -0 $signer 2>/dev/null; do
+    if [ -e "$STATE/cancel" ]; then
+      kill $signer 2>/dev/null || true
+      wait $signer 2>/dev/null || true
+      signer=
+      rm -f "$STATE/cancel"
+      fail "cancelled"
+    fi
+    sleep 0.2
+  done
+  rc=0
+  wait $signer || rc=$?
+  signer=
+  rm -f "$HOLD" "$STATE/waiting-button"
+  [ $rc -ne 2 ] || fail "no button press"
+  [ $rc -eq 0 ] || fail "button approval failed"
+}
+
+# Bundle (rauc info in $info) has a rootfs older than the running OS
+# VERSION_ID is in the signed rootfs
+# RAUC's record (pre-install guard) is on the data volume, lost on a factory reset or full flash
+is_downgrade() {
+  printf '%s\n' "$info" | grep -q "^RAUC_IMAGE_CLASS_[0-9]*='rootfs'$" || return 1
+  new=$(printf '%s\n' "$info" | sed -n "s/^RAUC_MF_VERSION='\(.*\)'$/\1/p")
+  cur=$(sed -n 's/^VERSION_ID=//p' /etc/os-release)
+  [ "$new" != "$cur" ] && [ "$(printf '%s\n%s\n' "$new" "$cur" | sort -V | head -n1)" = "$new" ]
+}
+
+if info=$(rauc info --keyring="$KEYRING" --output-format=shell "$bundle" 2>/dev/null); then
+  if [ "${DBL_ALLOW_DOWNGRADE:-0}" != 1 ] && is_downgrade; then
+    fail "OS $new is older than the installed $cur, allow downgrade to install"
+  fi
+  # Host sets this flag, the user must approve intentional install on unit
+  [ "${DBL_ALLOW_DOWNGRADE:-0}" != 1 ] || wait_press syncro-app-sign press
+  rauc install "$bundle"
+  # OS images need a reboot; app-post-install applies app artifacts now
+  if [ $reboot = 1 ] &&
+    printf '%s\n' "$info" | grep '^RAUC_IMAGE_CLASS_' | grep -qv "='apps'$"; then
+    # Delayed so the caller can report back
+    systemd-run --quiet --on-active=2s --timer-property=AccuracySec=100ms /bin/systemctl reboot >/dev/null
+    mkdir -p "$STATE"
+    touch "$STATE/rebooting"
+    echo "syncro-app-install: rebooting to activate"
+  fi
+  exit 0
+fi
+
+work=$(mktemp -d)
+chmod 700 "$work"
+mnt=$work/b
+mkdir "$mnt"
+# Unverified mount: manifest only picks the path, checks come later
+mount -t squashfs -o ro,nodev,nosuid,noexec "$bundle" "$mnt" ||
+  fail "not a RAUC bundle"
+app_only "$mnt/manifest.raucm" || fail "not an app bundle (apps/app image only, no hooks)"
+
+# GPT: header at LBA 1, entries at the LBA it names, 128-byte entries
+le() {
+  od -An -tu"$3" -j"$2" -N"$3" -v "$1" | tr -d ' '
+}
+guid() {
+  od -An -tx1 -j"$2" -N16 -v "$1" | tr -d ' \n'
+}
+# Root hash = root partition UUID || verity partition UUID
+uuid_hex() {
+  # On-disk mixed endian -> RFC byte order
+  echo "$1" | sed 's/^\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)\(..\)/\4\3\2\1\6\5\8\7/'
+}
+
+# Check app image $1, set rh, sig_off, sig_len
+check_image() {
+  [ "$(dd if="$1" bs=1 skip=512 count=8 2>/dev/null)" = "EFI PART" ] ||
+    fail "app image has no GPT"
+  ents=$(($(le "$1" 584 8) * 512))
+  n=$(le "$1" 592 4)
+  esz=$(le "$1" 596 4)
+  [ "$esz" -eq 128 ] && [ "$n" -le 128 ] || fail "unexpected GPT layout"
+
+  # Type GUIDs (on-disk byte order): root-arm, root-arm-verity, root-arm-verity-sig
+  T_ROOT=10d7da69e42c3c4eb16c21a1d49abed3
+  T_VERITY=f2cd86733c20a947a498f2ecce45a2d6
+  T_SIG=5f45b04211eb1d4998d356145ba9d037
+  root_off='' root_len='' ver_off='' ver_len='' sig_off='' sig_len='' ruuid='' vuuid=''
+  count=0
+  i=0
+  while [ $i -lt "$n" ]; do
+    e=$((ents + i * esz))
+    t=$(guid "$1" $e)
+    if [ "$t" != 00000000000000000000000000000000 ]; then
+      count=$((count + 1))
+      off=$(($(le "$1" $((e + 32)) 8) * 512))
+      len=$((($(le "$1" $((e + 40)) 8) + 1) * 512 - off))
+      case $t in
+        "$T_ROOT") root_off=$off root_len=$len ruuid=$(guid "$1" $((e + 16))) ;;
+        "$T_VERITY") ver_off=$off ver_len=$len vuuid=$(guid "$1" $((e + 16))) ;;
+        "$T_SIG") sig_off=$off sig_len=$len ;;
+        *) fail "unexpected partition in the app image" ;;
+      esac
+    fi
+    i=$((i + 1))
+  done
+  [ "$count" -eq 3 ] && [ -n "$root_off" ] && [ -n "$ver_off" ] && [ -n "$sig_off" ] ||
+    fail "app image needs root, root-verity and root-verity-sig partitions"
+  [ "$sig_len" -le $SIG_MAX ] || fail "signature partition too large"
+
+  rh=$(uuid_hex "$ruuid")$(uuid_hex "$vuuid")
+  dd if="$1" of="$work/root" bs=512 skip=$((root_off / 512)) count=$((root_len / 512)) 2>/dev/null
+  dd if="$1" of="$work/verity" bs=512 skip=$((ver_off / 512)) count=$((ver_len / 512)) 2>/dev/null
+  veritysetup verify "$work/root" "$work/verity" "$rh" >/dev/null ||
+    fail "app image verity data does not match its root hash"
+  # Squashfs must not carry its own trust store
+  unsquashfs -l "$work/root" >"$work/list" || fail "app root is not squashfs"
+  if grep -q 'verity\.d' "$work/list"; then
+    fail "app image ships verity.d"
+  fi
+  rm -f "$work/root" "$work/verity"
+}
+
+# True if image $1 has a verity signature by a staged cert
+verity_sig() {
+  dd if="$1" of="$work/sig" bs=512 skip=$((sig_off / 512)) count=$((sig_len / 512)) 2>/dev/null
+  tr -d '\000' <"$work/sig" >"$work/sig.json"
+  [ "$(sed -n 's/.*"rootHash":"\([0-9a-f]*\)".*/\1/p' "$work/sig.json")" = "$rh" ] || return 1
+  sed -n 's/.*"signature":"\([A-Za-z0-9+\/=]*\)".*/\1/p' "$work/sig.json" | base64 -d >"$work/p7" 2>/dev/null ||
+    return 1
+  syncro-app-sign verify "$work/p7" "$rh" "$VERITY" 2>/dev/null
+}
+
+# ext-lock stages at boot only with an app installed, and push does not stage
+syncro-apptrust stage || echo "syncro-app-install: no app creator certs staged" >&2
+
+raw=$mnt/$(sed -n '/^\[image\.apps\/app\]/,/^\[/s/^filename=//p' "$mnt/manifest.raucm")
+[ -f "$raw" ] || fail "no app image in the bundle"
+
+cp "$raw" "$work/app.raw"
+umount "$mnt"
+mnt=
+raw=$work/app.raw
+check_image "$raw"
+
+if verity_sig "$raw"; then
+  echo "syncro-app-install: app signed by a trusted key, no button press needed"
+else
+  rm -f "$work/p7"
+  wait_press syncro-app-sign verity "$rh" "$work/p7"
+
+  # Signature JSON zero-padded over the whole sig partition
+  {
+    printf '{"rootHash":"%s","signature":"' "$rh"
+    base64 -w0 "$work/p7"
+    printf '"}'
+  } >"$work/sig.json"
+  [ "$(wc -c <"$work/sig.json")" -lt "$sig_len" ] || fail "signature does not fit"
+  head -c "$sig_len" /dev/zero | dd of="$work/sig.json" bs=1 seek="$(wc -c <"$work/sig.json")" conv=notrunc 2>/dev/null
+  dd if="$work/sig.json" of="$raw" bs=512 seek=$((sig_off / 512)) count=$((sig_len / 512)) conv=notrunc 2>/dev/null
+fi
+
+# Local bundle: transport signature is not a trust decision here, a
+# throwaway key signs it. Nothing from the pushed manifest is kept
+mkdir "$work/bundle"
+mv "$raw" "$work/bundle/app.raw"
+compat=$(sed -n 's/^compatible=//p' /etc/rauc/system.conf | head -n1)
+printf '[update]\ncompatible=%s\nversion=local\n\n[bundle]\nformat=verity\n\n[image.apps/app]\nfilename=app.raw\n' \
+  "$compat" >"$work/bundle/manifest.raucm"
+syncro-app-sign local-key "$work/local.key" "$work/local.crt"
+rauc bundle --cert="$work/local.crt" --key="$work/local.key" \
+  --mksquashfs-args="-comp xz" "$work/bundle" "$work/app.raucb" >/dev/null
+rauc --keyring="$work/local.crt" install "$work/app.raucb"

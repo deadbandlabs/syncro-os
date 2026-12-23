@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# Finishes syncro-reset: empties the data volume before anything uses it.
+# Power cut interruptions repeat full wipe before marker is removed last.
+
+[Unit]
+Description=Factory reset data volume
+DefaultDependencies=no
+ConditionKernelCommandLine=!dbl.consent=1
+ConditionPathExists=/mnt/overlay/factory-reset
+After=mnt-overlay.mount
+Requires=mnt-overlay.mount
+Before=overlay-prepare.service dev-wipe.service dev-prepare.service var.mount etc.mount
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'find /mnt/overlay -mindepth 1 -maxdepth 1 ! -name factory-reset -exec rm -rf {} + && sync && rm /mnt/overlay/factory-reset'
+
+[Install]
+WantedBy=local-fs.target

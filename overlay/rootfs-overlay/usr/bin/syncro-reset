@@ -1,0 +1,69 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# syncro-reset: factory reset
+#
+# Normal boot: wipe the data volume on the next boot, then reboot.
+# Refused while dev mode or creator pins are set (EEPROM is writable
+# only in a consent session).
+# Consent: also turn dev mode off and remove all pins.
+#
+# USAGE:
+#   syncro-reset
+# /ENDUSAGE
+
+set -eu
+
+usage() {
+  sed -n '/^# \/ENDUSAGE/q; /^# USAGE:/,$s/^# \{0,1\}//p' "$0" >&2
+  exit 2
+}
+
+fail() {
+  echo "syncro-reset: $*" >&2
+  exit 1
+}
+
+MNT=/run/syncro-reset
+HOLD=/run/userbtn/hold.d/syncro-reset
+
+cleanup() {
+  rm -f "$HOLD"
+  if [ -d "$MNT" ]; then
+    umount "$MNT" 2>/dev/null || true
+    rmdir "$MNT" 2>/dev/null || true
+  fi
+}
+
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+[ $# -eq 0 ] || usage
+
+if ! grep -q 'dbl\.consent=1' /proc/cmdline; then
+  [ "$(syncro-devflag status)" = off ] ||
+    fail "dev mode is on, turn it off or reset in a consent session"
+  [ "$(syncro-apptrust status | head -n1)" = "pins 0/5" ] ||
+    fail "app creators are pinned, remove them or reset in a consent session"
+  # Host can request a reset, user must approve on device
+  mkdir -p "${HOLD%/*}"
+  touch "$HOLD"
+  syncro-app-sign press || fail "not approved with button"
+  touch /mnt/overlay/factory-reset
+  sync
+  # Delayed so caller can report back
+  systemd-run --quiet --on-active=2s --timer-property=AccuracySec=100ms /bin/systemctl reboot
+  echo "reset on reboot"
+  exit 0
+fi
+
+# Data first, flags last (see syncro-devflag)
+mkdir -p "$MNT"
+mount -t ubifs -o noexec,nosuid,nodev ubi0:overlay "$MNT"
+find "$MNT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+sync
+umount "$MNT"
+fw_setenv dev_bootcmd >/dev/null
+dbl-bootid erase apptrust
+dbl-bootid erase devflag
+echo "reset, power cycle to finish"

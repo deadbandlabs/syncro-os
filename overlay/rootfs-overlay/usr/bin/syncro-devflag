@@ -82,7 +82,7 @@ case ${1:-} in
     else
       dev_data wipe
     fi
-    fw_setenv dev_bootcmd
+    fw_setenv dev_bootcmd >/dev/null
     if [ "$1" = on ]; then
       dev1=$(mktemp)
       printf DEV1 >"$dev1"

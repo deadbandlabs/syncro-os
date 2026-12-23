@@ -23,7 +23,7 @@
   };
 
   outputs =
-    { syncro-apps, ... }:
+    { self, syncro-apps, ... }:
     let
       system = "x86_64-linux";
       # dbl-buildroot's nixpkgs pin, the one the image build uses. `<app>-overlay`
@@ -36,6 +36,27 @@
       # Any syncro-apps.json overlay name, image-<app> / <app>-overlay below
       # Debug CI takes APP from the Makefile, keep both in sync
       defaultApp = "cogbox";
+
+      # os-release with the commit as BUILD_ID, stacked over rootfs-overlay
+      buildId = if self ? shortRev then self.shortRev else self.dirtyShortRev or "dirty";
+      buildIdOverlay = pkgs.runCommand "syncro-build-id-overlay" { } ''
+        install -Dm644 ${./overlay/rootfs-overlay/usr/lib/os-release} $out/usr/lib/os-release
+        echo 'BUILD_ID=${buildId}' >>$out/usr/lib/os-release
+      '';
+
+      # dbl-buildroot commit for the U-Boot version, nix has no .git to describe
+      # pre-commit rev = submodule SHA (from dbl-buildroot-pinned-shas hook)
+      dblRev = builtins.match ".*/dbl-buildroot\n +rev: ([0-9a-f]{7})[0-9a-f]{33}\n.*" (
+        builtins.readFile ./.pre-commit-config.yaml
+      );
+      configFragment =
+        if dblRev == null then
+          throw "no dbl-buildroot rev in .pre-commit-config.yaml"
+        else
+          pkgs.writeText "syncro-os.fragment" ''
+            ${builtins.readFile ./overlay/syncro-os.fragment}
+            BR2_PACKAGE_SYNCRO_BL33_VERSION="${builtins.head dblRev}"
+          '';
 
       # syncro-apps CI artifact overlays.json (publish-overlays)
       prebuilt = builtins.fromJSON (builtins.readFile ./syncro-apps.json);
@@ -67,15 +88,16 @@
           name = "syncro-os";
           board = "myc-yf135";
           extraExternalSrcs = [ ./overlay ];
-          configFragment = ./overlay/syncro-os.fragment;
+          inherit configFragment;
           # Debug-only additions, used by `make debug` and `nix build .#debug`
           configFragmentDebug = ./overlay/syncro-os-debug.fragment;
           # Project-local lock covering overlay-selected packages (e.g. sdl2)
           # Regenerate with `make nix-lock`
           lockfile = ./buildroot.lock;
-          # Inject xferd + the built-in app into the rootfs
+          # Inject xferd + the built-in app and BUILD_ID into the rootfs
           extraRootfsOverlays = { sdk, pkgs }: [
             (if src then srcOverlay { inherit sdk app; } else prebuiltOverlay app)
+            buildIdOverlay
           ];
         };
 
@@ -111,7 +133,11 @@
       };
       packages = project.packages // {
         ${system} =
-          project.packages.${system} // pkgs.lib.foldl' (acc: app: acc // appPackages.${app}) { } apps;
+          project.packages.${system}
+          // pkgs.lib.foldl' (acc: app: acc // appPackages.${app}) { } apps
+          // {
+            build-id-overlay = buildIdOverlay;
+          };
       };
     };
 }

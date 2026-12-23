@@ -1,0 +1,187 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright 2026 Deadband Inc.
+# syncro-apptrust: pinned app creator certs
+#
+# Pins are stored in the EEPROM cell apptrust, written only in a consent
+# session. A cert counts only while its pin (SHA-256[:16] of the exact
+# file bytes) is in the EEPROM.
+#
+# USAGE:
+#   syncro-apptrust status       list pins and whether their cert is stored
+#   syncro-apptrust add CERT     pin CERT and store it (consent session only)
+#   syncro-apptrust remove PIN   unpin PIN (32 hex) and delete its cert
+#                                (consent session only)
+#   syncro-apptrust push CERT    store CERT, must be pinned (not in consent)
+#   syncro-apptrust stage        copy pinned certs and the unit certificate to
+#                                /run/verity.d (boot, before sysext)
+# CERT: one PEM certificate with a P-384 key, any file name
+# (syncro-app-sign check-cert). Callers pass the file as is.
+# /ENDUSAGE
+#
+# Cell layout: "TRST", version 1, count, 2 x 0xff, 5 x 16-byte pins
+
+set -eu
+
+usage() {
+  sed -n '/^# \/ENDUSAGE/q; /^# USAGE:/,$s/^# \{0,1\}//p' "$0" >&2
+  exit 2
+}
+
+fail() {
+  echo "syncro-apptrust: $*" >&2
+  exit 1
+}
+
+MAX=5
+MNT=/run/syncro-apptrust
+VERITY=/run/verity.d
+CERTS=/var/lib/syncro/apptrust
+tmp=
+
+cleanup() {
+  [ -z "$tmp" ] || rm -rf "$tmp"
+  if [ -d "$MNT" ]; then
+    umount "$MNT" 2>/dev/null || true
+    rmdir "$MNT" 2>/dev/null || true
+  fi
+}
+
+trap cleanup EXIT
+trap 'exit 1' INT TERM HUP
+
+consent() {
+  grep -q 'dbl\.consent=1' /proc/cmdline
+}
+
+need_consent() {
+  consent || fail "not a consent session"
+}
+
+# Consent /var is RAM, so write the data volume's /var upper directly
+cert_dir() {
+  if consent; then
+    mkdir -p "$MNT"
+    mount -t ubifs -o noexec,nosuid,nodev ubi0:overlay "$MNT"
+    CERTS=$MNT/upper/var/lib/syncro/apptrust
+  fi
+  mkdir -p "$CERTS"
+}
+
+# Pins, one 32-hex per line. Erased or unknown cell = no pins
+pins() {
+  for cell in /sys/bus/nvmem/devices/dbl-bootid*/cells/apptrust@*; do break; done
+  # at24 may probe late at boot
+  i=0
+  while [ ! -e "$cell" ] && [ $i -lt 20 ]; do
+    sleep 0.1
+    i=$((i + 1))
+  done
+  [ -e "$cell" ] || fail "no apptrust EEPROM cell"
+  hex=$(od -An -tx1 -v "$cell" | tr -d ' \n')
+  case $hex in 5452535401*) ;; *) return 0 ;; esac
+  n=$((0x$(echo "$hex" | cut -c11-12)))
+  [ "$n" -le $MAX ] || return 0
+  i=0
+  while [ $i -lt "$n" ]; do
+    echo "$hex" | cut -c$((17 + i * 32))-$((48 + i * 32))
+    i=$((i + 1))
+  done
+}
+
+# Write pins $1 (one per line), read back
+write_pins() {
+  n=$(printf '%s' "$1" | grep -c . || true)
+  [ "$n" -le $MAX ] || fail "all $MAX pins in use"
+  tmp=$(mktemp -d)
+  if [ "$n" -eq 0 ]; then
+    dbl-bootid erase apptrust
+  else
+    printf '5452535401%02xffff%s' "$n" "$(printf '%s' "$1" | tr -d '\n')" | xxd -r -p >"$tmp/cell"
+    dbl-bootid write apptrust "$tmp/cell"
+  fi
+  [ "$(pins)" = "$1" ] || fail "pin readback failed"
+}
+
+check_pin() {
+  case $1 in *[!0-9a-f]*) usage ;; esac
+  [ ${#1} -eq 32 ] || usage
+}
+
+# Sets pin for CERT
+check_cert() {
+  [ -f "$1" ] || fail "$1: no such file"
+  # Single PEM block only: the pin covers the file bytes
+  [ "$(grep -c -- '-----BEGIN' "$1")" -eq 1 ] || fail "${1##*/}: must hold one PEM certificate"
+  syncro-app-sign check-cert "$1" || fail "${1##*/}: not a P-384 certificate"
+  pin=$(sha256sum "$1" | cut -c1-32)
+}
+
+store_cert() {
+  cp "$1" "$CERTS/$pin.pem.tmp"
+  sync
+  mv "$CERTS/$pin.pem.tmp" "$CERTS/$pin.pem"
+}
+
+[ $# -ge 1 ] || usage
+
+case $1 in
+  status)
+    [ $# -eq 1 ] || usage
+    cert_dir
+    list=$(pins)
+    echo "pins $(printf '%s' "$list" | grep -c . || true)/$MAX"
+    for p in $list; do
+      if [ -e "$CERTS/$p.pem" ]; then echo "$p cert"; else echo "$p missing"; fi
+    done
+    ;;
+  add)
+    [ $# -eq 2 ] || usage
+    need_consent
+    check_cert "$2"
+    list=$(pins)
+    if ! printf '%s\n' "$list" | grep -qx "$pin"; then
+      write_pins "$(printf '%s\n%s' "$list" "$pin" | grep .)"
+    fi
+    cert_dir
+    store_cert "$2"
+    echo "$pin"
+    ;;
+  remove)
+    [ $# -eq 2 ] || usage
+    need_consent
+    check_pin "$2"
+    list=$(pins)
+    printf '%s\n' "$list" | grep -qx "$2" || fail "$2 is not pinned"
+    write_pins "$(printf '%s\n' "$list" | grep -vx "$2" || true)"
+    cert_dir
+    rm -f "$CERTS/$2.pem"
+    ;;
+  push)
+    [ $# -eq 2 ] || usage
+    consent && fail "push in a normal boot, use add in a consent session"
+    check_cert "$2"
+    pins | grep -qx "$pin" || fail "$pin is not pinned"
+    cert_dir
+    store_cert "$2"
+    echo "$pin"
+    ;;
+  stage)
+    [ $# -eq 1 ] || usage
+    rm -rf "$VERITY"
+    mkdir -p "$VERITY"
+    syncro-app-sign cert "$VERITY/unit.crt" ||
+      echo "syncro-apptrust: no unit certificate" >&2
+    for p in $(pins); do
+      crt=$CERTS/$p.pem
+      [ -e "$crt" ] || continue
+      # Pin is over the file bytes, not the name
+      [ "$(sha256sum "$crt" | cut -c1-32)" = "$p" ] || continue
+      syncro-app-sign check-cert "$crt" || continue
+      cp "$crt" "$VERITY/$p.crt"
+    done
+    ;;
+  *)
+    usage
+    ;;
+esac
