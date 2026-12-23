@@ -2,5 +2,5 @@ NAME="Syncro OS"
 ID=syncro-os
 ID_LIKE=buildroot
 PRETTY_NAME="Syncro OS"
-VERSION_ID=0.1.0
+VERSION_ID=0.2.0
 SYSEXT_LEVEL=1
